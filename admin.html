@@ -1,273 +1,409 @@
 <!DOCTYPE html>
 <html lang="pl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0a0a0a" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SOK Treningi – Admin</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: #0a0a0a;
+      color: #ffffff;
+      min-height: 100vh;
+    }
+
+    /* ===== LOGOWANIE ===== */
+    #login-section {
+      display: none;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .login-box {
+      background: #161616;
+      padding: 40px 30px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    }
+
+    .login-box h2 {
+      text-align: center;
+      margin-bottom: 30px;
+      font-size: 24px;
+    }
+
+    .login-box input {
+      width: 100%;
+      padding: 14px 16px;
+      margin-bottom: 15px;
+      border: none;
+      border-radius: 10px;
+      background: #222;
+      color: white;
+      font-size: 16px;
+    }
+
+    .login-box input::placeholder {
+      color: #888;
+    }
+
+    .login-box button {
+      width: 100%;
+      padding: 14px;
+      background: #e11d48;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .login-box button:hover {
+      background: #be123c;
+    }
+
+    /* ===== PANEL ADMINA ===== */
+    #admin-panel {
+      display: none;
+      padding-bottom: 80px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      background: #111;
+      border-bottom: 1px solid #222;
+    }
+
+    .top-bar .user-info {
+      font-size: 15px;
+    }
+
+    .top-bar button {
+      padding: 8px 16px;
+      background: #333;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    /* ===== DODAWANIE UŻYTKOWNIKA ===== */
+    .add-user-section {
+      max-width: 500px;
+      margin: 30px auto;
+      padding: 25px;
+      background: #161616;
+      border-radius: 16px;
+    }
+
+    .add-user-section h3 {
+      margin-bottom: 20px;
+      font-size: 18px;
+    }
+
+    .add-user-section input,
+    .add-user-section select {
+      width: 100%;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #222;
+      color: white;
+      font-size: 15px;
+    }
+
+    .add-user-section button {
+      width: 100%;
+      padding: 14px;
+      background: #e11d48;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    .add-user-section button:hover {
+      background: #be123c;
+    }
+
+    /* ===== KALENDARZ (placeholder) ===== */
+    .calendar-section {
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .calendar-section h2 {
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+
+    .calendar-section p {
+      color: #888;
+      margin-bottom: 25px;
+    }
+
+    /* ===== DOLNE MENU ===== */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #111;
+      border-top: 1px solid #222;
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0;
+      z-index: 100;
+    }
+
+    .bottom-nav a {
+      color: #888;
+      text-decoration: none;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .bottom-nav a.active {
+      color: #e11d48;
+    }
+
+    .bottom-nav svg {
+      width: 22px;
+      height: 22px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== LOGOWANIE ==================== -->
+  <div id="login-section">
+    <div class="login-box">
+      <h2>Logowanie Admin</h2>
+      <input id="email" type="email" placeholder="Email" autocomplete="email">
+      <input id="password" type="password" placeholder="Hasło" autocomplete="current-password">
+      <button onclick="login()">Zaloguj się</button>
+    </div>
+  </div>
+
+  <!-- ==================== PANEL ADMINA ==================== -->
+  <div id="admin-panel">
+    
+    <!-- Górny pasek -->
+    <div class="top-bar">
+      <div class="user-info">
+        Zalogowany: <strong id="admin-name">Admin</strong>
+      </div>
+      <button onclick="logout()">Wyloguj</button>
+    </div>
+
+    <!-- Formularz dodawania użytkownika -->
+    <div class="add-user-section">
+      <h3>Dodaj nowego użytkownika</h3>
+      
+      <input id="new-fullname" type="text" placeholder="Imię i nazwisko">
+      <input id="new-email" type="email" placeholder="Email">
+      <input id="new-password" type="text" placeholder="Hasło tymczasowe">
+      
+      <select id="new-role">
+        <option value="client">Klient</option>
+        <option value="trainer">Trener</option>
+        <option value="admin">Admin</option>
+      </select>
+      
+      <button onclick="addUser()">Dodaj użytkownika</button>
+    </div>
+
+    <!-- Placeholder kalendarza -->
+    <div class="calendar-section">
+      <h2>Kalendarz</h2>
+      <p>Zmiany i sloty</p>
+      <p style="color:#666; font-size:14px;">Tutaj później wstawimy pełny kalendarz</p>
+    </div>
+
+    <!-- Dolne menu -->
+    <div class="bottom-nav">
+      <a href="#" class="active">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        Kalendarz
+      </a>
+      <a href="#">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        Zapisy
+      </a>
+      <a href="#">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+        Klienci
+      </a>
+      <a href="#">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+        </svg>
+        Materiały
+      </a>
+      <a href="#">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        Więcej
+      </a>
+    </div>
+  </div>
+
   <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            sok: {
-              bg: '#0a0a0a',
-              card: '#161616',
-              border: '#2e2e2e',
-              accent: '#f43f5e',
-              accent2: '#f97316',
-              muted: '#9ca3af',
-              success: '#22c55e',
-              warning: '#eab308'
-            }
+    // ==================== KONFIGURACJA ====================
+    const SUPABASE_URL = 'https://zqyqvxonrlccfufqcugt.supabase.co'
+    const SUPABASE_KEY = 'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+
+    // ==================== SPRAWDZENIE UŻYTKOWNIKA ====================
+    async function checkUser() {
+      const { data: { user } } = await supabaseClient.auth.getUser()
+
+      const loginSection = document.getElementById('login-section')
+      const adminPanel = document.getElementById('admin-panel')
+
+      if (!user) {
+        loginSection.style.display = 'flex'
+        adminPanel.style.display = 'none'
+        return
+      }
+
+      // Pobierz profil i rolę
+      const { data: profile, error } = await supabaseClient
+        .from('profiles')
+        .select('role, full_name, email')
+        .eq('id', user.id)
+        .single()
+
+      if (error || !profile || profile.role !== 'admin') {
+        alert('Brak uprawnień administratora')
+        await supabaseClient.auth.signOut()
+        location.reload()
+        return
+      }
+
+      // Wszystko OK – pokaż panel
+      loginSection.style.display = 'none'
+      adminPanel.style.display = 'block'
+      document.getElementById('admin-name').textContent = profile.full_name || profile.email
+    }
+
+    // ==================== LOGOWANIE ====================
+    async function login() {
+      const email = document.getElementById('email').value.trim()
+      const password = document.getElementById('password').value
+
+      if (!email || !password) {
+        alert('Podaj email i hasło')
+        return
+      }
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      })
+
+      if (error) {
+        alert('Błąd logowania: ' + error.message)
+        return
+      }
+
+      location.reload()
+    }
+
+    // ==================== WYLOGOWANIE ====================
+    async function logout() {
+      await supabaseClient.auth.signOut()
+      location.reload()
+    }
+
+    // ==================== DODAWANIE UŻYTKOWNIKA ====================
+    async function addUser() {
+      const fullName = document.getElementById('new-fullname').value.trim()
+      const email = document.getElementById('new-email').value.trim()
+      const password = document.getElementById('new-password').value
+      const role = document.getElementById('new-role').value
+
+      if (!fullName || !email || !password) {
+        alert('Wypełnij wszystkie pola')
+        return
+      }
+
+      // Tworzenie użytkownika
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: fullName
           }
         }
+      })
+
+      if (error) {
+        alert('Błąd: ' + error.message)
+        return
       }
+
+      // Ustawienie roli (dajemy chwilę na trigger)
+      setTimeout(async () => {
+        const { error: updateError } = await supabaseClient
+          .from('profiles')
+          .update({ 
+            role: role, 
+            full_name: fullName 
+          })
+          .eq('email', email)
+
+        if (updateError) {
+          alert('Użytkownik utworzony, ale nie udało się ustawić roli.\n' + updateError.message)
+        } else {
+          alert('Użytkownik został pomyślnie dodany!')
+          // Czyszczenie formularza
+          document.getElementById('new-fullname').value = ''
+          document.getElementById('new-email').value = ''
+          document.getElementById('new-password').value = ''
+          document.getElementById('new-role').value = 'client'
+        }
+      }, 1200)
     }
+
+    // Uruchomienie przy starcie
+    checkUser()
   </script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body class="text-white font-sans antialiased min-h-screen">
-
-  <div class="min-h-screen flex flex-col max-w-lg mx-auto relative">
-
-    <!-- Header -->
-    <header class="sticky top-0 z-40 bg-sok-bg/95 backdrop-blur border-b border-sok-border px-4 py-3 flex items-center justify-between">
-      <div>
-        <h2 id="header-title" class="font-semibold text-lg leading-tight">Kalendarz</h2>
-        <p id="header-sub" class="text-xs text-sok-muted">Zmiany i sloty</p>
-      </div>
-      <button onclick="logout()" class="w-9 h-9 rounded-full bg-sok-card border border-sok-border flex items-center justify-center text-sok-muted">
-        <i class="fa-solid fa-right-from-bracket text-sm"></i>
-      </button>
-    </header>
-
-    <!-- Content -->
-    <main class="flex-1 overflow-y-auto pb-24">
-
-      <!-- Kalendarz -->
-      <div id="admin-kalendarz" class="view active px-4 pt-4">
-        <div class="flex items-center justify-between mb-4">
-          <h3 id="cal-month-label" class="font-semibold">Listopad 2026</h3>
-          <div class="flex gap-2">
-            <button onclick="changeMonth(-1)" class="w-8 h-8 rounded-lg bg-sok-card border border-sok-border flex items-center justify-center text-sm"><i class="fa-solid fa-chevron-left"></i></button>
-            <button onclick="changeMonth(1)" class="w-8 h-8 rounded-lg bg-sok-card border border-sok-border flex items-center justify-center text-sm"><i class="fa-solid fa-chevron-right"></i></button>
-          </div>
-        </div>
-
-        <div id="calendar-grid" class="grid grid-cols-7 gap-1 text-center text-xs mb-5">
-          <!-- rendered by JS -->
-        </div>
-
-        <div class="flex gap-2 mb-4">
-          <button onclick="openShiftModal()" class="flex-1 bg-sok-accent hover:bg-rose-600 rounded-xl py-3 text-sm font-semibold flex items-center justify-center gap-2">
-            <i class="fa-solid fa-plus"></i> Zmiana
-          </button>
-          <button onclick="openTemplateModal()" class="flex-1 bg-sok-card border border-sok-border rounded-xl py-3 text-sm font-semibold flex items-center justify-center gap-2">
-            <i class="fa-solid fa-magic"></i> Szablon
-          </button>
-        </div>
-
-        <h4 class="text-sm text-sok-muted mb-3" id="selected-day-label">Wybierz dzień</h4>
-        <div class="space-y-2" id="admin-slots"></div>
-        <div id="day-shift-info" class="mt-3 text-sm text-sok-muted"></div>
-      </div>
-
-      <!-- Zapisy -->
-      <div id="admin-zapisy" class="view px-4 pt-4">
-        <div class="flex gap-2 mb-4">
-          <button class="flex-1 py-2 rounded-xl text-sm font-medium bg-sok-accent text-white">Oczekujące (3)</button>
-          <button class="flex-1 py-2 rounded-xl text-sm font-medium bg-sok-card border border-sok-border text-sok-muted">Zatwierdzone</button>
-        </div>
-        <div class="space-y-3" id="pending-list"></div>
-      </div>
-
-      <!-- Klienci -->
-      <div id="admin-klienci" class="view px-4 pt-4">
-        <div class="relative mb-4">
-          <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-sok-muted text-sm"></i>
-          <input type="text" placeholder="Szukaj klienta..." class="w-full bg-sok-card border border-sok-border rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:border-sok-accent" />
-        </div>
-        <div class="space-y-2" id="clients-list"></div>
-      </div>
-
-      <!-- Materiały -->
-      <div id="admin-materialy" class="view px-4 pt-4">
-        <button class="w-full border-2 border-dashed border-sok-border rounded-2xl py-8 flex flex-col items-center justify-center text-sok-muted mb-5 hover:border-sok-accent transition">
-          <i class="fa-solid fa-cloud-arrow-up text-2xl mb-2"></i>
-          <span class="text-sm">Dodaj zdjęcie lub film</span>
-        </button>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="aspect-square rounded-xl bg-sok-card border border-sok-border relative overflow-hidden">
-            <div class="absolute inset-0 flex items-center justify-center text-sok-muted"><i class="fa-solid fa-image text-2xl"></i></div>
-            <button class="absolute top-2 right-2 w-7 h-7 bg-black/60 rounded-full flex items-center justify-center text-xs"><i class="fa-solid fa-trash"></i></button>
-          </div>
-          <div class="aspect-square rounded-xl bg-sok-card border border-sok-border relative overflow-hidden">
-            <div class="absolute inset-0 flex items-center justify-center text-sok-muted"><i class="fa-solid fa-video text-2xl"></i></div>
-            <button class="absolute top-2 right-2 w-7 h-7 bg-black/60 rounded-full flex items-center justify-center text-xs"><i class="fa-solid fa-trash"></i></button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Ustawienia -->
-      <div id="admin-ustawienia" class="view px-4 pt-4">
-        <div class="card rounded-2xl p-4 mb-4">
-          <h3 class="font-semibold text-sm mb-1">Zakres godzin treningowych</h3>
-          <p class="text-[11px] text-sok-muted mb-3">Globalnie – w jakich godzinach w ogóle prowadzisz treningi (np. 06:00–22:00). Poza tym zakresem kafelki się nie pokazują.</p>
-          <div class="flex gap-2 items-center mb-3">
-            <input type="time" id="global-train-from" value="06:00" class="flex-1 bg-sok-bg border border-sok-border rounded-xl px-3 py-2.5 text-sm" />
-            <span class="text-sok-muted">–</span>
-            <input type="time" id="global-train-to" value="22:00" class="flex-1 bg-sok-bg border border-sok-border rounded-xl px-3 py-2.5 text-sm" />
-          </div>
-          <button onclick="saveGlobalTrainHours()" class="w-full py-2.5 rounded-xl bg-sok-accent text-sm font-semibold">Zapisz zakres</button>
-        </div>
-
-        <div class="space-y-3">
-          <button class="w-full card rounded-xl p-4 flex items-center gap-3 text-left">
-            <div class="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
-              <i class="fa-brands fa-whatsapp text-lg"></i>
-            </div>
-            <div>
-              <p class="font-medium text-sm">Wyślij wiadomość</p>
-              <p class="text-xs text-sok-muted">Do klienta lub grupy</p>
-            </div>
-          </button>
-          <button class="w-full card rounded-xl p-4 flex items-center gap-3 text-left">
-            <div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center text-blue-400">
-              <i class="fa-solid fa-ticket text-lg"></i>
-            </div>
-            <div>
-              <p class="font-medium text-sm">Zarządzaj karnetami</p>
-              <p class="text-xs text-sok-muted">Dodaj / edytuj pakiety</p>
-            </div>
-          </button>
-          <button class="w-full card rounded-xl p-4 flex items-center gap-3 text-left">
-            <div class="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center text-violet-400">
-              <i class="fa-solid fa-bell text-lg"></i>
-            </div>
-            <div>
-              <p class="font-medium text-sm">Powiadomienia WhatsApp</p>
-              <p class="text-xs text-sok-muted">Nowe zapisy i odwołania</p>
-            </div>
-          </button>
-        </div>
-      </div>
-
-    </main>
-
-    <!-- Bottom Navigation -->
-    <nav class="fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-sok-bg/95 backdrop-blur border-t border-sok-border safe-bottom z-50">
-      <div class="flex justify-around py-2">
-        <button onclick="showView('admin-kalendarz')" class="nav-item active flex flex-col items-center gap-0.5 w-16 py-1 text-sok-muted" data-view="admin-kalendarz">
-          <i class="fa-solid fa-calendar-days text-lg"></i>
-          <span class="text-[10px]">Kalendarz</span>
-        </button>
-        <button onclick="showView('admin-zapisy')" class="nav-item flex flex-col items-center gap-0.5 w-16 py-1 text-sok-muted" data-view="admin-zapisy">
-          <i class="fa-solid fa-clipboard-check text-lg"></i>
-          <span class="text-[10px]">Zapisy</span>
-        </button>
-        <button onclick="showView('admin-klienci')" class="nav-item flex flex-col items-center gap-0.5 w-16 py-1 text-sok-muted" data-view="admin-klienci">
-          <i class="fa-solid fa-users text-lg"></i>
-          <span class="text-[10px]">Klienci</span>
-        </button>
-        <button onclick="showView('admin-materialy')" class="nav-item flex flex-col items-center gap-0.5 w-16 py-1 text-sok-muted" data-view="admin-materialy">
-          <i class="fa-solid fa-photo-film text-lg"></i>
-          <span class="text-[10px]">Materiały</span>
-        </button>
-        <button onclick="showView('admin-ustawienia')" class="nav-item flex flex-col items-center gap-0.5 w-16 py-1 text-sok-muted" data-view="admin-ustawienia">
-          <i class="fa-solid fa-gear text-lg"></i>
-          <span class="text-[10px]">Więcej</span>
-        </button>
-      </div>
-    </nav>
-  </div>
-
-  <!-- Modal: Ustaw zmianę -->
-  <div id="modal-shift" class="hidden fixed inset-0 z-[100] flex items-end sm:items-center justify-center">
-    <div class="absolute inset-0 bg-black/70" onclick="closeShiftModal()"></div>
-    <div class="relative bg-sok-card w-full max-w-lg rounded-t-3xl sm:rounded-2xl p-5 border border-sok-border max-h-[90vh] overflow-y-auto">
-      <h3 class="font-semibold text-lg mb-1">Ustaw zmianę</h3>
-      <p class="text-sm text-sok-muted mb-4" id="shift-modal-date">—</p>
-
-      <div class="space-y-4">
-        <div>
-          <label class="text-xs text-sok-muted mb-1.5 block">Typ dnia</label>
-          <div class="flex gap-2">
-            <button type="button" data-type="dzien" onclick="setShiftType('dzien')" class="shift-type-btn flex-1 py-2.5 rounded-xl text-sm font-medium border border-sok-border bg-sok-accent text-white">Dniówka</button>
-            <button type="button" data-type="noc" onclick="setShiftType('noc')" class="shift-type-btn flex-1 py-2.5 rounded-xl text-sm font-medium border border-sok-border text-sok-muted">Nocka</button>
-            <button type="button" data-type="wolne" onclick="setShiftType('wolne')" class="shift-type-btn flex-1 py-2.5 rounded-xl text-sm font-medium border border-sok-border text-sok-muted">Wolne</button>
-          </div>
-        </div>
-
-        <div id="work-hours-section">
-          <label class="text-xs text-sok-muted mb-1.5 block">Praca etat (godziny wykluczone z treningów)</label>
-          <div class="flex gap-2 items-center">
-            <input type="time" id="work-from" value="07:00" onchange="onWorkHoursChange()" class="flex-1 bg-sok-bg border border-sok-border rounded-xl px-3 py-2.5 text-sm" />
-            <span class="text-sok-muted">–</span>
-            <input type="time" id="work-to" value="19:00" onchange="onWorkHoursChange()" class="flex-1 bg-sok-bg border border-sok-border rounded-xl px-3 py-2.5 text-sm" />
-          </div>
-          <p class="text-[11px] text-sok-muted mt-1">W tych godzinach nie prowadzisz treningów.</p>
-        </div>
-
-        <div id="train-hours-section">
-          <label class="text-xs text-sok-muted mb-1.5 block">Godziny treningów (1h)</label>
-          <p class="text-[11px] text-sok-muted mb-2">Zakres z ustawień minus etat. Kliknij godziny, które chcesz udostępnić. Bez zaznaczenia – dzień zablokowany.</p>
-          <div id="train-slots-grid" class="grid grid-cols-4 gap-2">
-            <!-- filled by JS -->
-          </div>
-        </div>
-      </div>
-
-      <div class="flex gap-3 mt-6">
-        <button onclick="closeShiftModal()" class="flex-1 py-3 rounded-xl border border-sok-border text-sm font-medium">Anuluj</button>
-        <button onclick="saveShift()" class="flex-1 py-3 rounded-xl bg-sok-accent text-sm font-semibold">Zapisz</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: Szablon automatyczny -->
-  <div id="modal-template" class="hidden fixed inset-0 z-[100] flex items-end sm:items-center justify-center">
-    <div class="absolute inset-0 bg-black/70" onclick="closeTemplateModal()"></div>
-    <div class="relative bg-sok-card w-full max-w-lg rounded-t-3xl sm:rounded-2xl p-5 border border-sok-border max-h-[90vh] overflow-y-auto">
-      <h3 class="font-semibold text-lg mb-1">Szablon grafiku</h3>
-      <p class="text-sm text-sok-muted mb-4">Dniówka → Nocka → Wolne → Wolne</p>
-
-      <div class="space-y-4">
-        <div>
-          <label class="text-xs text-sok-muted mb-1.5 block">Od daty</label>
-          <input type="date" id="tpl-start" class="w-full bg-sok-bg border border-sok-border rounded-xl px-3 py-2.5 text-sm" />
-        </div>
-        <div>
-          <label class="text-xs text-sok-muted mb-1.5 block">Liczba cykli (1 cykl = 4 dni)</label>
-          <input type="number" id="tpl-cycles" min="1" max="30" value="4" class="w-full bg-sok-bg border border-sok-border rounded-xl px-3 py-2.5 text-sm" />
-          <p class="text-[11px] text-sok-muted mt-1">np. 4 cykle = 16 dni do przodu</p>
-        </div>
-        <div>
-          <label class="text-xs text-sok-muted mb-1.5 block">Dniówka – godziny treningowe</label>
-          <div id="tpl-dzien-slots" class="grid grid-cols-4 gap-2"></div>
-        </div>
-        <div>
-          <label class="text-xs text-sok-muted mb-1.5 block">Nocka – godziny treningowe (od 19:00)</label>
-          <div id="tpl-noc-slots" class="grid grid-cols-4 gap-2"></div>
-        </div>
-      </div>
-
-      <div class="flex gap-3 mt-6">
-        <button onclick="closeTemplateModal()" class="flex-1 py-3 rounded-xl border border-sok-border text-sm font-medium">Anuluj</button>
-        <button onclick="applyTemplate()" class="flex-1 py-3 rounded-xl bg-sok-accent text-sm font-semibold">Zastosuj</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast -->
-  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[110] bg-sok-card border border-sok-border px-4 py-2.5 rounded-xl text-sm shadow-xl flex items-center gap-2">
-    <i class="fa-solid fa-check text-sok-success"></i>
-    <span id="toast-text">Zapisano</span>
-  </div>
-
-  <script src="common.js"></script>
-  <script src="admin.js"></script>
 </body>
 </html>
