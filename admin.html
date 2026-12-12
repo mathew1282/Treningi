@@ -79,7 +79,7 @@
     /* ===== PANEL ADMINA ===== */
     #admin-panel {
       display: none;
-      padding-bottom: 80px;
+      padding-bottom: 90px;
     }
 
     .top-bar {
@@ -105,10 +105,31 @@
       font-size: 14px;
     }
 
+    /* ===== SEKCJE ===== */
+    .view-section {
+      display: none;
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    .view-section h2 {
+      font-size: 20px;
+      margin-bottom: 6px;
+    }
+
+    .view-section .subtitle {
+      color: #888;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+
     /* ===== DODAWANIE UŻYTKOWNIKA ===== */
     .add-user-section {
-      max-width: 500px;
-      margin: 30px auto;
       padding: 25px;
       background: #161616;
       border-radius: 16px;
@@ -148,12 +169,15 @@
       background: #be123c;
     }
 
+    .add-user-section button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     /* ===== KALENDARZ (placeholder) ===== */
     .calendar-section {
-      max-width: 600px;
-      margin: 20px auto;
-      padding: 20px;
       text-align: center;
+      padding: 40px 20px;
     }
 
     .calendar-section h2 {
@@ -163,7 +187,7 @@
 
     .calendar-section p {
       color: #888;
-      margin-bottom: 25px;
+      margin-bottom: 12px;
     }
 
     /* ===== DOLNE MENU ===== */
@@ -183,11 +207,13 @@
     .bottom-nav a {
       color: #888;
       text-decoration: none;
-      font-size: 12px;
+      font-size: 11px;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 4px;
+      padding: 4px 6px;
+      min-width: 56px;
     }
 
     .bottom-nav a.active {
@@ -197,6 +223,26 @@
     .bottom-nav svg {
       width: 22px;
       height: 22px;
+    }
+
+    .msg {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      display: none;
+    }
+
+    .msg.ok {
+      display: block;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+    }
+
+    .msg.err {
+      display: block;
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
     }
   </style>
 </head>
@@ -223,61 +269,91 @@
       <button onclick="logout()">Wyloguj</button>
     </div>
 
-    <!-- Formularz dodawania użytkownika -->
-    <div class="add-user-section">
-      <h3>Dodaj nowego użytkownika</h3>
-      
-      <input id="new-fullname" type="text" placeholder="Imię i nazwisko">
-      <input id="new-email" type="email" placeholder="Email">
-      <input id="new-password" type="text" placeholder="Hasło tymczasowe">
-      
-      <select id="new-role">
-        <option value="client">Klient</option>
-        <option value="trainer">Trener</option>
-        <option value="admin">Admin</option>
-      </select>
-      
-      <button onclick="addUser()">Dodaj użytkownika</button>
+    <!-- ===== WIDOK: KALENDARZ ===== -->
+    <div id="view-kalendarz" class="view-section active">
+      <div class="calendar-section">
+        <h2>Kalendarz</h2>
+        <p class="subtitle">Zmiany i sloty</p>
+        <p style="color:#666; font-size:14px;">Tutaj później wstawimy pełny kalendarz</p>
+      </div>
     </div>
 
-    <!-- Placeholder kalendarza -->
-    <div class="calendar-section">
-      <h2>Kalendarz</h2>
-      <p>Zmiany i sloty</p>
-      <p style="color:#666; font-size:14px;">Tutaj później wstawimy pełny kalendarz</p>
+    <!-- ===== WIDOK: ZAPISY ===== -->
+    <div id="view-zapisy" class="view-section">
+      <h2>Zapisy</h2>
+      <p class="subtitle">Do zatwierdzenia</p>
+      <p style="color:#666; font-size:14px;">Lista zapisów pojawi się tutaj.</p>
+    </div>
+
+    <!-- ===== WIDOK: KLIENCI ===== -->
+    <div id="view-klienci" class="view-section">
+      <h2>Klienci</h2>
+      <p class="subtitle">Lista i karnety</p>
+      <p style="color:#666; font-size:14px;">Lista klientów pojawi się tutaj.</p>
+    </div>
+
+    <!-- ===== WIDOK: MATERIAŁY ===== -->
+    <div id="view-materialy" class="view-section">
+      <h2>Materiały</h2>
+      <p class="subtitle">Zdjęcia i filmy</p>
+      <p style="color:#666; font-size:14px;">Materiały pojawią się tutaj.</p>
+    </div>
+
+    <!-- ===== WIDOK: UŻYTKOWNICY (na końcu menu) ===== -->
+    <div id="view-uzytkownicy" class="view-section">
+      <h2>Użytkownicy</h2>
+      <p class="subtitle">Tworzenie kont</p>
+
+      <div class="add-user-section">
+        <h3>Dodaj nowego użytkownika</h3>
+        
+        <input id="new-name" type="text" placeholder="Imię i nazwisko" autocomplete="name">
+        <input id="new-email" type="email" placeholder="Email" autocomplete="email">
+        <input id="new-password" type="text" placeholder="Hasło tymczasowe" autocomplete="new-password">
+        
+        <select id="new-role">
+          <option value="client">Klient</option>
+          <option value="trainer">Trener</option>
+          <option value="admin">Admin</option>
+        </select>
+        
+        <button id="btn-add-user" onclick="addUser()">Dodaj użytkownika</button>
+        <div id="add-user-msg" class="msg"></div>
+      </div>
     </div>
 
     <!-- Dolne menu -->
     <div class="bottom-nav">
-      <a href="#" class="active">
+      <a href="#" class="active" data-view="kalendarz" onclick="showView('kalendarz'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
         Kalendarz
       </a>
-      <a href="#">
+      <a href="#" data-view="zapisy" onclick="showView('zapisy'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
         </svg>
         Zapisy
       </a>
-      <a href="#">
+      <a href="#" data-view="klienci" onclick="showView('klienci'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
         </svg>
         Klienci
       </a>
-      <a href="#">
+      <a href="#" data-view="materialy" onclick="showView('materialy'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
         </svg>
         Materiały
       </a>
-      <a href="#">
+      <!-- Opcja tworzenia użytkownika – na samym końcu -->
+      <a href="#" data-view="uzytkownicy" onclick="showView('uzytkownicy'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
         </svg>
-        Więcej
+        Użytkownicy
       </a>
     </div>
   </div>
@@ -288,6 +364,17 @@
     const SUPABASE_KEY = 'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+
+    // ==================== PRZEŁĄCZANIE WIDOKÓW ====================
+    function showView(name) {
+      document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'))
+      const view = document.getElementById('view-' + name)
+      if (view) view.classList.add('active')
+
+      document.querySelectorAll('.bottom-nav a').forEach(a => a.classList.remove('active'))
+      const nav = document.querySelector('.bottom-nav a[data-view="' + name + '"]')
+      if (nav) nav.classList.add('active')
+    }
 
     // ==================== SPRAWDZENIE UŻYTKOWNIKA ====================
     async function checkUser() {
@@ -353,34 +440,52 @@
 
     // ==================== DODAWANIE UŻYTKOWNIKA ====================
     async function addUser() {
-      const fullName = document.getElementById('new-fullname').value.trim()
+      const fullName = document.getElementById('new-name').value.trim()
       const email = document.getElementById('new-email').value.trim()
       const password = document.getElementById('new-password').value
       const role = document.getElementById('new-role').value
+      const btn = document.getElementById('btn-add-user')
+      const msg = document.getElementById('add-user-msg')
+
+      msg.className = 'msg'
+      msg.textContent = ''
 
       if (!fullName || !email || !password) {
-        alert('Wypełnij wszystkie pola')
+        msg.className = 'msg err'
+        msg.textContent = 'Wypełnij wszystkie pola'
         return
       }
 
-      // Tworzenie użytkownika
-      const { data, error } = await supabaseClient.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: fullName
+      if (password.length < 6) {
+        msg.className = 'msg err'
+        msg.textContent = 'Hasło musi mieć min. 6 znaków'
+        return
+      }
+
+      btn.disabled = true
+      btn.textContent = 'Dodawanie...'
+
+      try {
+        // Tworzenie użytkownika
+        const { data, error } = await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              full_name: fullName
+            }
           }
+        })
+
+        if (error) {
+          msg.className = 'msg err'
+          msg.textContent = 'Błąd: ' + error.message
+          return
         }
-      })
 
-      if (error) {
-        alert('Błąd: ' + error.message)
-        return
-      }
+        // Ustawienie roli (dajemy chwilę na trigger)
+        await new Promise(r => setTimeout(r, 1200))
 
-      // Ustawienie roli (dajemy chwilę na trigger)
-      setTimeout(async () => {
         const { error: updateError } = await supabaseClient
           .from('profiles')
           .update({ 
@@ -390,16 +495,23 @@
           .eq('email', email)
 
         if (updateError) {
-          alert('Użytkownik utworzony, ale nie udało się ustawić roli.\n' + updateError.message)
+          msg.className = 'msg err'
+          msg.textContent = 'Użytkownik utworzony, ale nie udało się ustawić roli: ' + updateError.message
         } else {
-          alert('Użytkownik został pomyślnie dodany!')
-          // Czyszczenie formularza
-          document.getElementById('new-fullname').value = ''
+          msg.className = 'msg ok'
+          msg.textContent = 'Użytkownik został pomyślnie dodany!'
+          document.getElementById('new-name').value = ''
           document.getElementById('new-email').value = ''
           document.getElementById('new-password').value = ''
           document.getElementById('new-role').value = 'client'
         }
-      }, 1200)
+      } catch (e) {
+        msg.className = 'msg err'
+        msg.textContent = 'Wystąpił błąd: ' + (e.message || e)
+      } finally {
+        btn.disabled = false
+        btn.textContent = 'Dodaj użytkownika'
+      }
     }
 
     // Uruchomienie przy starcie
