@@ -43,7 +43,7 @@
       <div class="space-y-4">
         <div>
           <label class="text-xs text-sok-muted mb-1 block">Email lub telefon</label>
-          <input id="login-input" type="text" placeholder="np. 500 000 000"
+          <input id="login-input" type="text" placeholder="np. email@example.com"
             class="w-full bg-sok-card border border-sok-border rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:border-sok-accent transition" />
         </div>
         <div>
@@ -55,24 +55,13 @@
           Zaloguj się
         </button>
       </div>
-
-      <div class="mt-8 text-center">
-        <p class="text-xs text-sok-muted mb-3">Demo – wybierz rolę:</p>
-        <div class="flex gap-3">
-          <a href="client.html" class="flex-1 card rounded-xl py-3 text-sm font-medium border-sok-border hover:border-sok-accent transition text-center">
-            <i class="fa-solid fa-user mr-2"></i>Klient
-          </a>
-          <a href="admin.html" class="flex-1 card rounded-xl py-3 text-sm font-medium border-sok-border hover:border-sok-accent transition text-center">
-            <i class="fa-solid fa-shield-halved mr-2"></i>Admin
-          </a>
-        </div>
-      </div>
     </div>
   </div>
 
   <script>
     function doLogin() {
       const input = document.getElementById('login-input').value.trim().toLowerCase();
+      // Tymczasowo – docelowo logowanie przez Supabase
       if (input.includes('admin') || input === 'admin') {
         window.location.href = 'admin.html';
       } else {
