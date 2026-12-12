@@ -2,253 +2,180 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0a0a">
   <title>SOK Treningi – Admin</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    body { background: #0a0a0a; color: #fff; min-height: 100vh; }
 
-    body {
-      background: #0a0a0a;
-      color: #ffffff;
-      min-height: 100vh;
-    }
-
-    /* ===== LOGOWANIE ===== */
     #login-section {
-      display: none;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
+      display: none; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
     }
-
     .login-box {
-      background: #161616;
-      padding: 40px 30px;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 400px;
+      background: #161616; padding: 40px 30px; border-radius: 16px; width: 100%; max-width: 400px;
       box-shadow: 0 10px 40px rgba(0,0,0,0.5);
     }
-
-    .login-box h2 {
-      text-align: center;
-      margin-bottom: 30px;
-      font-size: 24px;
-    }
-
+    .login-box h2 { text-align: center; margin-bottom: 30px; font-size: 24px; }
     .login-box input {
-      width: 100%;
-      padding: 14px 16px;
-      margin-bottom: 15px;
-      border: none;
-      border-radius: 10px;
-      background: #222;
-      color: white;
-      font-size: 16px;
+      width: 100%; padding: 14px 16px; margin-bottom: 15px; border: none; border-radius: 10px;
+      background: #222; color: white; font-size: 16px;
     }
-
-    .login-box input::placeholder {
-      color: #888;
-    }
-
+    .login-box input::placeholder { color: #888; }
     .login-box button {
-      width: 100%;
-      padding: 14px;
-      background: #e11d48;
-      color: white;
-      border: none;
-      border-radius: 10px;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s;
+      width: 100%; padding: 14px; background: #e11d48; color: white; border: none; border-radius: 10px;
+      font-size: 16px; font-weight: 600; cursor: pointer;
     }
+    .login-box button:hover { background: #be123c; }
 
-    .login-box button:hover {
-      background: #be123c;
-    }
-
-    /* ===== PANEL ADMINA ===== */
-    #admin-panel {
-      display: none;
-      padding-bottom: 90px;
-    }
+    #admin-panel { display: none; padding-bottom: 90px; min-height: 100vh; }
 
     .top-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 16px 20px;
-      background: #111;
-      border-bottom: 1px solid #222;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 16px; background: #111; border-bottom: 1px solid #222; position: sticky; top: 0; z-index: 50;
     }
-
-    .top-bar .user-info {
-      font-size: 15px;
-    }
-
+    .top-bar .user-info { font-size: 14px; }
+    .top-bar .user-info strong { color: #e11d48; }
     .top-bar button {
-      padding: 8px 16px;
-      background: #333;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 14px;
+      padding: 8px 14px; background: #333; color: white; border: none; border-radius: 8px;
+      cursor: pointer; font-size: 13px;
     }
 
-    /* ===== SEKCJE ===== */
-    .view-section {
-      display: none;
-      max-width: 500px;
-      margin: 0 auto;
-      padding: 20px;
+    .view-section { display: none; max-width: 560px; margin: 0 auto; padding: 16px; }
+    .view-section.active { display: block; }
+
+    .section-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+    .section-sub { color: #888; font-size: 13px; margin-bottom: 18px; }
+
+    .card {
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
     }
 
-    .view-section.active {
-      display: block;
+    .train-item {
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; margin-bottom: 10px;
+    }
+    .train-time {
+      width: 56px; height: 56px; border-radius: 12px; background: rgba(225,29,72,0.15); color: #e11d48;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .train-time .h { font-size: 15px; font-weight: 700; line-height: 1.1; }
+    .train-time .d { font-size: 10px; color: #aaa; margin-top: 2px; }
+    .train-info { flex: 1; min-width: 0; }
+    .train-info .name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .train-info .meta { font-size: 12px; color: #888; margin-top: 2px; }
+    .badge {
+      font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap;
+    }
+    .badge-ok { background: rgba(34,197,94,0.2); color: #4ade80; }
+    .badge-wait { background: rgba(234,179,8,0.2); color: #facc15; }
+    .badge-group { background: rgba(249,115,22,0.2); color: #fb923c; }
+
+    .empty-state { text-align: center; padding: 40px 20px; color: #666; font-size: 14px; }
+
+    .client-item {
+      display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; margin-bottom: 10px; cursor: pointer;
+    }
+    .client-avatar {
+      width: 44px; height: 44px; border-radius: 50%; background: #2a2a2a; display: flex;
+      align-items: center; justify-content: center; color: #888; font-weight: 700; font-size: 16px; flex-shrink: 0;
+    }
+    .client-info { flex: 1; min-width: 0; }
+    .client-info .name { font-weight: 600; font-size: 15px; }
+    .client-info .meta { font-size: 12px; color: #888; margin-top: 2px; }
+    .client-right { text-align: right; flex-shrink: 0; }
+    .client-right .karnet { font-weight: 700; font-size: 15px; }
+    .client-right .label { font-size: 11px; color: #888; }
+
+    #client-detail { display: none; }
+    #client-detail.active { display: block; }
+    #clients-list-wrap { display: block; }
+    #clients-list-wrap.hidden { display: none; }
+
+    .back-btn {
+      display: inline-flex; align-items: center; gap: 6px; color: #e11d48; font-size: 14px;
+      background: none; border: none; cursor: pointer; margin-bottom: 14px; padding: 0;
     }
 
-    .view-section h2 {
-      font-size: 20px;
-      margin-bottom: 6px;
+    .stats-row {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 18px;
+    }
+    .stat-box {
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 12px; padding: 12px; text-align: center;
+    }
+    .stat-box .val { font-size: 20px; font-weight: 700; }
+    .stat-box .lbl { font-size: 11px; color: #888; margin-top: 2px; }
+
+    .filter-row { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .filter-row input, .filter-row select {
+      flex: 1; min-width: 120px; padding: 10px 12px; border: none; border-radius: 10px;
+      background: #222; color: white; font-size: 13px;
     }
 
-    .view-section .subtitle {
-      color: #888;
-      font-size: 14px;
-      margin-bottom: 24px;
+    .history-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 1px solid #222;
     }
+    .history-item:last-child { border-bottom: none; }
+    .history-item .left { font-size: 14px; }
+    .history-item .right { font-size: 12px; color: #888; }
 
-    /* ===== DODAWANIE UŻYTKOWNIKA ===== */
-    .add-user-section {
-      padding: 25px;
-      background: #161616;
-      border-radius: 16px;
+    .finance-summary {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;
     }
-
-    .add-user-section h3 {
-      margin-bottom: 20px;
-      font-size: 18px;
+    .finance-box {
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; padding: 16px;
     }
+    .finance-box .val { font-size: 22px; font-weight: 700; }
+    .finance-box .lbl { font-size: 12px; color: #888; margin-top: 4px; }
+    .finance-box.green .val { color: #4ade80; }
+    .finance-box.red .val { color: #f87171; }
 
-    .add-user-section input,
-    .add-user-section select {
-      width: 100%;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-      border: none;
-      border-radius: 10px;
-      background: #222;
-      color: white;
-      font-size: 15px;
+    .form-box {
+      background: #161616; border: 1px solid #2a2a2a; border-radius: 16px; padding: 20px;
     }
-
-    .add-user-section button {
-      width: 100%;
-      padding: 14px;
-      background: #e11d48;
-      color: white;
-      border: none;
-      border-radius: 10px;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      margin-top: 8px;
+    .form-box h3 { font-size: 16px; margin-bottom: 16px; }
+    .form-box input, .form-box select {
+      width: 100%; padding: 12px 14px; margin-bottom: 12px; border: none; border-radius: 10px;
+      background: #222; color: white; font-size: 15px;
     }
-
-    .add-user-section button:hover {
-      background: #be123c;
+    .form-box input::placeholder { color: #777; }
+    .form-box label {
+      display: block; font-size: 12px; color: #888; margin-bottom: 4px; margin-top: 4px;
     }
-
-    .add-user-section button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
+    .form-box button {
+      width: 100%; padding: 14px; background: #e11d48; color: white; border: none; border-radius: 10px;
+      font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px;
     }
+    .form-box button:hover { background: #be123c; }
+    .form-box button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    /* ===== KALENDARZ (placeholder) ===== */
-    .calendar-section {
-      text-align: center;
-      padding: 40px 20px;
-    }
+    .msg { margin-top: 12px; padding: 12px; border-radius: 10px; font-size: 13px; display: none; }
+    .msg.ok { display: block; background: rgba(34,197,94,0.15); color: #4ade80; }
+    .msg.err { display: block; background: rgba(239,68,68,0.15); color: #f87171; }
 
-    .calendar-section h2 {
-      font-size: 20px;
-      margin-bottom: 8px;
-    }
-
-    .calendar-section p {
-      color: #888;
-      margin-bottom: 12px;
-    }
-
-    /* ===== DOLNE MENU ===== */
     .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: #111;
-      border-top: 1px solid #222;
-      display: flex;
-      justify-content: space-around;
-      padding: 10px 0;
-      z-index: 100;
+      position: fixed; bottom: 0; left: 0; right: 0; background: #111; border-top: 1px solid #222;
+      display: flex; justify-content: space-around; padding: 8px 0 10px; z-index: 100;
     }
-
     .bottom-nav a {
-      color: #888;
-      text-decoration: none;
-      font-size: 11px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 6px;
-      min-width: 56px;
+      color: #777; text-decoration: none; font-size: 10px; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; padding: 4px 8px; min-width: 64px;
     }
+    .bottom-nav a.active { color: #e11d48; }
+    .bottom-nav svg { width: 22px; height: 22px; }
 
-    .bottom-nav a.active {
-      color: #e11d48;
+    .search-box {
+      width: 100%; padding: 12px 14px; border: none; border-radius: 12px; background: #161616;
+      border: 1px solid #2a2a2a; color: white; font-size: 14px; margin-bottom: 14px;
     }
-
-    .bottom-nav svg {
-      width: 22px;
-      height: 22px;
-    }
-
-    .msg {
-      margin-top: 14px;
-      padding: 12px;
-      border-radius: 10px;
-      font-size: 14px;
-      display: none;
-    }
-
-    .msg.ok {
-      display: block;
-      background: rgba(34, 197, 94, 0.15);
-      color: #4ade80;
-    }
-
-    .msg.err {
-      display: block;
-      background: rgba(239, 68, 68, 0.15);
-      color: #f87171;
-    }
+    .search-box::placeholder { color: #666; }
   </style>
 </head>
 <body>
 
-  <!-- ==================== LOGOWANIE ==================== -->
   <div id="login-section">
     <div class="login-box">
       <h2>Logowanie Admin</h2>
@@ -258,100 +185,146 @@
     </div>
   </div>
 
-  <!-- ==================== PANEL ADMINA ==================== -->
   <div id="admin-panel">
-    
-    <!-- Górny pasek -->
+
     <div class="top-bar">
-      <div class="user-info">
-        Zalogowany: <strong id="admin-name">Admin</strong>
-      </div>
+      <div class="user-info">Zalogowany: <strong id="admin-name">Admin</strong></div>
       <button onclick="logout()">Wyloguj</button>
     </div>
 
-    <!-- ===== WIDOK: KALENDARZ ===== -->
-    <div id="view-kalendarz" class="view-section active">
-      <div class="calendar-section">
-        <h2>Kalendarz</h2>
-        <p class="subtitle">Zmiany i sloty</p>
-        <p style="color:#666; font-size:14px;">Tutaj później wstawimy pełny kalendarz</p>
+    <!-- 1. TRENINGI -->
+    <div id="view-treningi" class="view-section active">
+      <div class="section-title">Treningi</div>
+      <div class="section-sub">Od teraz – w czasie rzeczywistym</div>
+      <div id="trainings-list"></div>
+    </div>
+
+    <!-- 2. KLIENCI -->
+    <div id="view-klienci" class="view-section">
+      <div id="clients-list-wrap">
+        <div class="section-title">Klienci</div>
+        <div class="section-sub">Wszyscy zarejestrowani</div>
+        <input class="search-box" id="client-search" type="text" placeholder="Szukaj po imieniu lub telefonie..." oninput="filterClients()">
+        <div id="clients-list"></div>
+      </div>
+
+      <div id="client-detail">
+        <button class="back-btn" onclick="closeClientDetail()">← Wróć do listy</button>
+        <div class="section-title" id="detail-name">—</div>
+        <div class="section-sub" id="detail-meta">—</div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="val" id="stat-karnet">0</div>
+            <div class="lbl">Karnet (wejść)</div>
+          </div>
+          <div class="stat-box">
+            <div class="val" id="stat-trainings">0</div>
+            <div class="lbl">Treningi łącznie</div>
+          </div>
+          <div class="stat-box">
+            <div class="val" id="stat-debt">0 zł</div>
+            <div class="lbl">Do zapłaty</div>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <input type="date" id="filter-from" onchange="renderClientHistory()">
+          <input type="date" id="filter-to" onchange="renderClientHistory()">
+        </div>
+
+        <div class="card">
+          <div style="font-size:13px; color:#888; margin-bottom:8px;">Historia treningów</div>
+          <div id="detail-history"></div>
+        </div>
       </div>
     </div>
 
-    <!-- ===== WIDOK: ZAPISY ===== -->
-    <div id="view-zapisy" class="view-section">
-      <h2>Zapisy</h2>
-      <p class="subtitle">Do zatwierdzenia</p>
-      <p style="color:#666; font-size:14px;">Lista zapisów pojawi się tutaj.</p>
+    <!-- 3. FINANSE -->
+    <div id="view-finanse" class="view-section">
+      <div class="section-title">Finanse</div>
+      <div class="section-sub">Podsumowanie klubu</div>
+
+      <div class="finance-summary">
+        <div class="finance-box green">
+          <div class="val" id="fin-income">0 zł</div>
+          <div class="lbl">Przychód (miesiąc)</div>
+        </div>
+        <div class="finance-box red">
+          <div class="val" id="fin-pending">0 zł</div>
+          <div class="lbl">Należności</div>
+        </div>
+        <div class="finance-box">
+          <div class="val" id="fin-sessions">0</div>
+          <div class="lbl">Treningi w miesiącu</div>
+        </div>
+        <div class="finance-box">
+          <div class="val" id="fin-clients">0</div>
+          <div class="lbl">Aktywni klienci</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:13px; color:#888; margin-bottom:10px;">Ostatnie płatności / należności</div>
+        <div id="finance-list"></div>
+      </div>
     </div>
 
-    <!-- ===== WIDOK: KLIENCI ===== -->
-    <div id="view-klienci" class="view-section">
-      <h2>Klienci</h2>
-      <p class="subtitle">Lista i karnety</p>
-      <p style="color:#666; font-size:14px;">Lista klientów pojawi się tutaj.</p>
-    </div>
-
-    <!-- ===== WIDOK: MATERIAŁY ===== -->
-    <div id="view-materialy" class="view-section">
-      <h2>Materiały</h2>
-      <p class="subtitle">Zdjęcia i filmy</p>
-      <p style="color:#666; font-size:14px;">Materiały pojawią się tutaj.</p>
-    </div>
-
-    <!-- ===== WIDOK: UŻYTKOWNICY (na końcu menu) ===== -->
+    <!-- 4. UŻYTKOWNICY -->
     <div id="view-uzytkownicy" class="view-section">
-      <h2>Użytkownicy</h2>
-      <p class="subtitle">Tworzenie kont</p>
+      <div class="section-title">Użytkownicy</div>
+      <div class="section-sub">Dodawanie kont i ustawianie stawek</div>
 
-      <div class="add-user-section">
+      <div class="form-box">
         <h3>Dodaj nowego użytkownika</h3>
-        
-        <input id="new-name" type="text" placeholder="Imię i nazwisko" autocomplete="name">
-        <input id="new-email" type="email" placeholder="Email" autocomplete="email">
-        <input id="new-password" type="text" placeholder="Hasło tymczasowe" autocomplete="new-password">
-        
+
+        <label>Imię i nazwisko</label>
+        <input id="new-name" type="text" placeholder="Jan Kowalski" autocomplete="name">
+
+        <label>Email</label>
+        <input id="new-email" type="email" placeholder="jan@email.com" autocomplete="email">
+
+        <label>Hasło tymczasowe</label>
+        <input id="new-password" type="text" placeholder="min. 6 znaków" autocomplete="new-password">
+
+        <label>Rola</label>
         <select id="new-role">
           <option value="client">Klient</option>
           <option value="trainer">Trener</option>
           <option value="admin">Admin</option>
         </select>
-        
+
+        <label>Stawka za trening (zł)</label>
+        <input id="new-rate" type="number" min="0" step="1" placeholder="np. 80" value="80">
+
         <button id="btn-add-user" onclick="addUser()">Dodaj użytkownika</button>
         <div id="add-user-msg" class="msg"></div>
       </div>
     </div>
 
-    <!-- Dolne menu -->
+    <!-- Dolne menu – TYLKO zakładki admina -->
     <div class="bottom-nav">
-      <a href="#" class="active" data-view="kalendarz" onclick="showView('kalendarz'); return false;">
+      <a href="#" class="active" data-view="treningi" onclick="showView('treningi'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
         </svg>
-        Kalendarz
-      </a>
-      <a href="#" data-view="zapisy" onclick="showView('zapisy'); return false;">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-        </svg>
-        Zapisy
+        Treningi
       </a>
       <a href="#" data-view="klienci" onclick="showView('klienci'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
         </svg>
         Klienci
       </a>
-      <a href="#" data-view="materialy" onclick="showView('materialy'); return false;">
+      <a href="#" data-view="finanse" onclick="showView('finanse'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
         </svg>
-        Materiały
+        Finanse
       </a>
-      <!-- Opcja tworzenia użytkownika – na samym końcu -->
       <a href="#" data-view="uzytkownicy" onclick="showView('uzytkownicy'); return false;">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
         </svg>
         Użytkownicy
       </a>
@@ -359,13 +332,72 @@
   </div>
 
   <script>
-    // ==================== KONFIGURACJA ====================
     const SUPABASE_URL = 'https://zqyqvxonrlccfufqcugt.supabase.co'
     const SUPABASE_KEY = 'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
-
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
 
-    // ==================== PRZEŁĄCZANIE WIDOKÓW ====================
+    function todayKey() {
+      const d = new Date()
+      return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0')
+    }
+    function tomorrowKey() {
+      const d = new Date()
+      d.setDate(d.getDate() + 1)
+      return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0')
+    }
+
+    // Dane demo – później z Supabase
+    const trainings = [
+      { id: 1, name: 'Anna Nowak', time: '18:00', date: 'Dziś', dateKey: todayKey(), type: 'Indywidualny', status: 'approved', phone: '501 222 333' },
+      { id: 2, name: 'Piotr Wiśniewski', time: '19:00', date: 'Dziś', dateKey: todayKey(), type: 'Grupowy', status: 'pending', phone: '502 333 444' },
+      { id: 3, name: 'Kasia Zielińska', time: '17:00', date: 'Jutro', dateKey: tomorrowKey(), type: 'Indywidualny', status: 'approved', phone: '503 444 555' },
+      { id: 4, name: 'Jan Kowalski', time: '18:00', date: 'Jutro', dateKey: tomorrowKey(), type: 'Indywidualny', status: 'approved', phone: '500 123 456' },
+      { id: 5, name: 'Marta Lewandowska', time: '20:00', date: 'Jutro', dateKey: tomorrowKey(), type: 'Grupowy', status: 'pending', phone: '504 555 666' },
+    ]
+
+    const clientsData = [
+      {
+        id: 1, name: 'Jan Kowalski', phone: '500 123 456', email: 'jan@email.com',
+        since: 'Mar 2025', karnet: 7, debt: 0, rate: 80,
+        history: [
+          { date: '2026-12-11', time: '18:00', type: 'Indywidualny' },
+          { date: '2026-12-08', time: '19:00', type: 'Grupowy' },
+          { date: '2026-12-04', time: '17:00', type: 'Indywidualny' },
+          { date: '2026-11-28', time: '18:00', type: 'Indywidualny' },
+          { date: '2026-11-21', time: '20:00', type: 'Indywidualny' },
+        ]
+      },
+      {
+        id: 2, name: 'Anna Nowak', phone: '501 222 333', email: 'anna@email.com',
+        since: 'Cze 2025', karnet: 2, debt: 160, rate: 80,
+        history: [
+          { date: '2026-12-12', time: '18:00', type: 'Indywidualny' },
+          { date: '2026-12-05', time: '17:00', type: 'Indywidualny' },
+          { date: '2026-11-30', time: '19:00', type: 'Grupowy' },
+        ]
+      },
+      {
+        id: 3, name: 'Piotr Wiśniewski', phone: '502 333 444', email: 'piotr@email.com',
+        since: 'Sty 2024', karnet: 0, debt: 240, rate: 80,
+        history: [
+          { date: '2026-12-10', time: '19:00', type: 'Grupowy' },
+          { date: '2026-12-03', time: '18:00', type: 'Indywidualny' },
+          { date: '2026-11-26', time: '20:00', type: 'Indywidualny' },
+          { date: '2026-11-19', time: '17:00', type: 'Indywidualny' },
+        ]
+      },
+      {
+        id: 4, name: 'Kasia Zielińska', phone: '503 444 555', email: 'kasia@email.com',
+        since: 'Paź 2026', karnet: 5, debt: 0, rate: 70,
+        history: [
+          { date: '2026-12-09', time: '17:00', type: 'Indywidualny' },
+          { date: '2026-12-02', time: '18:00', type: 'Indywidualny' },
+        ]
+      },
+    ]
+
+    let currentClient = null
+
     function showView(name) {
       document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'))
       const view = document.getElementById('view-' + name)
@@ -374,12 +406,148 @@
       document.querySelectorAll('.bottom-nav a').forEach(a => a.classList.remove('active'))
       const nav = document.querySelector('.bottom-nav a[data-view="' + name + '"]')
       if (nav) nav.classList.add('active')
+
+      if (name !== 'klienci') closeClientDetail()
+      if (name === 'treningi') renderTrainings()
+      if (name === 'klienci') renderClientsList()
+      if (name === 'finanse') renderFinances()
     }
 
-    // ==================== SPRAWDZENIE UŻYTKOWNIKA ====================
-    async function checkUser() {
-      const { data: { user } } = await supabaseClient.auth.getUser()
+    function renderTrainings() {
+      const now = new Date()
+      const currentMinutes = now.getHours() * 60 + now.getMinutes()
+      const today = todayKey()
 
+      const filtered = trainings.filter(t => {
+        if (t.dateKey > today) return true
+        if (t.dateKey < today) return false
+        const parts = t.time.split(':')
+        return (parseInt(parts[0],10) * 60 + parseInt(parts[1],10)) >= currentMinutes
+      }).sort(function(a, b) {
+        if (a.dateKey !== b.dateKey) return a.dateKey.localeCompare(b.dateKey)
+        return a.time.localeCompare(b.time)
+      })
+
+      const el = document.getElementById('trainings-list')
+      if (!filtered.length) {
+        el.innerHTML = '<div class="empty-state">Brak nadchodzących treningów</div>'
+        return
+      }
+
+      el.innerHTML = filtered.map(function(t) {
+        const statusBadge = t.status === 'approved'
+          ? '<span class="badge badge-ok">Zatwierdzony</span>'
+          : '<span class="badge badge-wait">Oczekuje</span>'
+        const typeBadge = t.type === 'Grupowy'
+          ? '<span class="badge badge-group">Grupowy</span>'
+          : ''
+        return '<div class="train-item">' +
+          '<div class="train-time"><span class="h">' + t.time + '</span><span class="d">' + t.date + '</span></div>' +
+          '<div class="train-info"><div class="name">' + t.name + '</div><div class="meta">' + t.type + ' · ' + t.phone + '</div></div>' +
+          '<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">' + statusBadge + typeBadge + '</div>' +
+          '</div>'
+      }).join('')
+    }
+
+    function renderClientsList(filter) {
+      filter = filter || ''
+      const q = filter.toLowerCase().trim()
+      const list = clientsData.filter(function(c) {
+        return !q || c.name.toLowerCase().includes(q) || c.phone.includes(q)
+      })
+      const el = document.getElementById('clients-list')
+      if (!list.length) {
+        el.innerHTML = '<div class="empty-state">Brak klientów</div>'
+        return
+      }
+      el.innerHTML = list.map(function(c) {
+        const initials = c.name.split(' ').map(function(p) { return p[0] }).join('').slice(0, 2).toUpperCase()
+        const debtHtml = c.debt > 0
+          ? '<div class="karnet" style="color:#f87171">' + c.debt + ' zł</div><div class="label">do zapłaty</div>'
+          : '<div class="karnet">' + c.karnet + '</div><div class="label">wejść</div>'
+        return '<div class="client-item" onclick="openClientDetail(' + c.id + ')">' +
+          '<div class="client-avatar">' + initials + '</div>' +
+          '<div class="client-info"><div class="name">' + c.name + '</div><div class="meta">' + c.phone + ' · od ' + c.since + '</div></div>' +
+          '<div class="client-right">' + debtHtml + '</div></div>'
+      }).join('')
+    }
+
+    function filterClients() {
+      renderClientsList(document.getElementById('client-search').value)
+    }
+
+    function openClientDetail(id) {
+      currentClient = null
+      for (var i = 0; i < clientsData.length; i++) {
+        if (clientsData[i].id === id) { currentClient = clientsData[i]; break }
+      }
+      if (!currentClient) return
+
+      document.getElementById('clients-list-wrap').classList.add('hidden')
+      document.getElementById('client-detail').classList.add('active')
+
+      document.getElementById('detail-name').textContent = currentClient.name
+      document.getElementById('detail-meta').textContent = currentClient.phone + ' · ' + currentClient.email + ' · od ' + currentClient.since
+      document.getElementById('stat-karnet').textContent = currentClient.karnet
+      document.getElementById('stat-trainings').textContent = currentClient.history.length
+      document.getElementById('stat-debt').textContent = currentClient.debt + ' zł'
+      document.getElementById('stat-debt').style.color = currentClient.debt > 0 ? '#f87171' : '#fff'
+
+      document.getElementById('filter-from').value = ''
+      document.getElementById('filter-to').value = ''
+      renderClientHistory()
+    }
+
+    function closeClientDetail() {
+      document.getElementById('client-detail').classList.remove('active')
+      document.getElementById('clients-list-wrap').classList.remove('hidden')
+      currentClient = null
+    }
+
+    function renderClientHistory() {
+      if (!currentClient) return
+      const from = document.getElementById('filter-from').value
+      const to = document.getElementById('filter-to').value
+
+      let hist = currentClient.history.slice()
+      if (from) hist = hist.filter(function(h) { return h.date >= from })
+      if (to) hist = hist.filter(function(h) { return h.date <= to })
+      hist.sort(function(a, b) { return b.date.localeCompare(a.date) })
+
+      const el = document.getElementById('detail-history')
+      if (!hist.length) {
+        el.innerHTML = '<div style="color:#666;font-size:13px;padding:8px 0;">Brak treningów w wybranym okresie</div>'
+        return
+      }
+      el.innerHTML = hist.map(function(h) {
+        return '<div class="history-item"><div class="left">' + h.date + ' · ' + h.time + '</div><div class="right">' + h.type + '</div></div>'
+      }).join('')
+    }
+
+    function renderFinances() {
+      const totalDebt = clientsData.reduce(function(s, c) { return s + c.debt }, 0)
+      const totalSessions = clientsData.reduce(function(s, c) { return s + c.history.length }, 0)
+      const income = clientsData.reduce(function(s, c) { return s + (c.history.length * (c.rate || 80)) }, 0)
+
+      document.getElementById('fin-income').textContent = income.toLocaleString('pl-PL') + ' zł'
+      document.getElementById('fin-pending').textContent = totalDebt.toLocaleString('pl-PL') + ' zł'
+      document.getElementById('fin-sessions').textContent = totalSessions
+      document.getElementById('fin-clients').textContent = clientsData.length
+
+      const debtors = clientsData.filter(function(c) { return c.debt > 0 })
+      const el = document.getElementById('finance-list')
+      if (!debtors.length) {
+        el.innerHTML = '<div style="color:#666;font-size:13px;">Brak należności</div>'
+        return
+      }
+      el.innerHTML = debtors.map(function(c) {
+        return '<div class="history-item"><div class="left">' + c.name + '</div><div class="right" style="color:#f87171;font-weight:600;">' + c.debt + ' zł</div></div>'
+      }).join('')
+    }
+
+    async function checkUser() {
+      const res = await supabaseClient.auth.getUser()
+      const user = res.data.user
       const loginSection = document.getElementById('login-section')
       const adminPanel = document.getElementById('admin-panel')
 
@@ -389,12 +557,14 @@
         return
       }
 
-      // Pobierz profil i rolę
-      const { data: profile, error } = await supabaseClient
+      const profileRes = await supabaseClient
         .from('profiles')
         .select('role, full_name, email')
         .eq('id', user.id)
         .single()
+
+      const profile = profileRes.data
+      const error = profileRes.error
 
       if (error || !profile || profile.role !== 'admin') {
         alert('Brak uprawnień administratora')
@@ -403,47 +573,33 @@
         return
       }
 
-      // Wszystko OK – pokaż panel
       loginSection.style.display = 'none'
       adminPanel.style.display = 'block'
       document.getElementById('admin-name').textContent = profile.full_name || profile.email
+      renderTrainings()
     }
 
-    // ==================== LOGOWANIE ====================
     async function login() {
       const email = document.getElementById('email').value.trim()
       const password = document.getElementById('password').value
+      if (!email || !password) { alert('Podaj email i hasło'); return }
 
-      if (!email || !password) {
-        alert('Podaj email i hasło')
-        return
-      }
-
-      const { data, error } = await supabaseClient.auth.signInWithPassword({
-        email,
-        password
-      })
-
-      if (error) {
-        alert('Błąd logowania: ' + error.message)
-        return
-      }
-
+      const res = await supabaseClient.auth.signInWithPassword({ email: email, password: password })
+      if (res.error) { alert('Błąd logowania: ' + res.error.message); return }
       location.reload()
     }
 
-    // ==================== WYLOGOWANIE ====================
     async function logout() {
       await supabaseClient.auth.signOut()
       location.reload()
     }
 
-    // ==================== DODAWANIE UŻYTKOWNIKA ====================
     async function addUser() {
       const fullName = document.getElementById('new-name').value.trim()
       const email = document.getElementById('new-email').value.trim()
       const password = document.getElementById('new-password').value
       const role = document.getElementById('new-role').value
+      const rate = parseFloat(document.getElementById('new-rate').value) || 0
       const btn = document.getElementById('btn-add-user')
       const msg = document.getElementById('add-user-msg')
 
@@ -455,7 +611,6 @@
         msg.textContent = 'Wypełnij wszystkie pola'
         return
       }
-
       if (password.length < 6) {
         msg.className = 'msg err'
         msg.textContent = 'Hasło musi mieć min. 6 znaków'
@@ -466,55 +621,45 @@
       btn.textContent = 'Dodawanie...'
 
       try {
-        // Tworzenie użytkownika
-        const { data, error } = await supabaseClient.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              full_name: fullName
-            }
-          }
+        const signRes = await supabaseClient.auth.signUp({
+          email: email,
+          password: password,
+          options: { data: { full_name: fullName } }
         })
-
-        if (error) {
+        if (signRes.error) {
           msg.className = 'msg err'
-          msg.textContent = 'Błąd: ' + error.message
+          msg.textContent = 'Błąd: ' + signRes.error.message
           return
         }
 
-        // Ustawienie roli (dajemy chwilę na trigger)
-        await new Promise(r => setTimeout(r, 1200))
+        await new Promise(function(r) { setTimeout(r, 1200) })
 
-        const { error: updateError } = await supabaseClient
+        const updateRes = await supabaseClient
           .from('profiles')
-          .update({ 
-            role: role, 
-            full_name: fullName 
-          })
+          .update({ role: role, full_name: fullName, rate: rate })
           .eq('email', email)
 
-        if (updateError) {
+        if (updateRes.error) {
           msg.className = 'msg err'
-          msg.textContent = 'Użytkownik utworzony, ale nie udało się ustawić roli: ' + updateError.message
+          msg.textContent = 'Konto utworzone, ale nie udało się ustawić roli/stawki: ' + updateRes.error.message
         } else {
           msg.className = 'msg ok'
-          msg.textContent = 'Użytkownik został pomyślnie dodany!'
+          msg.textContent = 'Użytkownik dodany! Rola: ' + role + ', stawka: ' + rate + ' zł'
           document.getElementById('new-name').value = ''
           document.getElementById('new-email').value = ''
           document.getElementById('new-password').value = ''
           document.getElementById('new-role').value = 'client'
+          document.getElementById('new-rate').value = '80'
         }
       } catch (e) {
         msg.className = 'msg err'
-        msg.textContent = 'Wystąpił błąd: ' + (e.message || e)
+        msg.textContent = 'Błąd: ' + (e.message || e)
       } finally {
         btn.disabled = false
         btn.textContent = 'Dodaj użytkownika'
       }
     }
 
-    // Uruchomienie przy starcie
     checkUser()
   </script>
 </body>
