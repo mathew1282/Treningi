@@ -47,7 +47,7 @@
         <button onclick="doLogin()" class="w-full bg-sok-accent hover:bg-rose-600 active:scale-[0.98] transition rounded-xl py-3.5 font-semibold text-sm mt-2">
           Zaloguj się
         </button>
-        <p id="login-msg" class="text-sm text-center text-red-400 hidden"></p>
+        <p id="login-msg" class="text-sm text-center text-red-400 mt-3 min-h-[20px]"></p>
       </div>
     </div>
   </div>
@@ -61,40 +61,53 @@
       const email = document.getElementById('login-email').value.trim()
       const password = document.getElementById('login-pass').value
       const msg = document.getElementById('login-msg')
-      msg.classList.add('hidden')
+      msg.style.color = '#f87171'
+      msg.textContent = 'Logowanie...'
 
       if (!email || !password) {
         msg.textContent = 'Podaj email i hasło'
-        msg.classList.remove('hidden')
         return
       }
 
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      
       if (error) {
         msg.textContent = 'Błąd logowania: ' + error.message
-        msg.classList.remove('hidden')
         return
       }
 
-      const { data: profile } = await supabase
+      msg.textContent = 'Zalogowano! Sprawdzam profil...'
+
+      const { data: profile, error: profError } = await supabase
         .from('profiles')
-        .select('role')
+        .select('role, full_name, email')
         .eq('id', data.user.id)
         .single()
 
-      if (profile?.role === 'admin') {
-        window.location.href = 'admin.html'
-      } else {
-        window.location.href = 'client.html'
+      if (profError || !profile) {
+        msg.textContent = 'Błąd profilu: ' + (profError?.message || 'brak profilu w bazie')
+        return
       }
+
+      msg.style.color = '#4ade80'
+      msg.textContent = 'Rola: ' + profile.role + ' → przekierowuję...'
+
+      setTimeout(() => {
+        if (profile.role === 'admin') {
+          window.location.href = 'admin.html'
+        } else {
+          window.location.href = 'client.html'
+        }
+      }, 1200)
     }
 
+    // Automatyczne przekierowanie jeśli już zalogowany
     ;(async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
         if (profile?.role === 'admin') window.location.href = 'admin.html'
-        else window.location.href = 'client.html'
+        else if (profile) window.location.href = 'client.html'
       }
     })()
   </script>
