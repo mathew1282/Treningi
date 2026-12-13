@@ -23,8 +23,8 @@
     .nav-item { color: #777; text-decoration: none; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
     .nav-item.active { color: #e11d48; }
     .cal-grid { display: grid; grid-template-columns: 28px repeat(7, 1fr); gap: 3px; text-align: center; margin-bottom: 12px; }
-    .cal-day { padding: 4px 0 6px; border-radius: 8px; cursor: pointer; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; position: relative; }
-    .cal-day .times { font-size: 7px; line-height: 1; opacity: 0.9; margin-bottom: 2px; white-space: nowrap; }
+    .cal-day { padding: 2px 0 4px; border-radius: 8px; cursor: pointer; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; position: relative; }
+    .cal-day .times { font-size: 6.5px; line-height: 1; opacity: 0.85; height: 8px; margin-bottom: 1px; white-space: nowrap; }
     .cal-day.sunday, .cal-day.holiday { color: #ef4444; font-weight: 700; }
     .cal-day.other-month { color: #555; }
     .cal-day.has-shift { color: #fff !important; font-weight: 700; }
@@ -100,7 +100,7 @@
       <h3 style="margin-bottom:12px;">Nowy szablon</h3>
       <div class="row" style="align-items: center;">
         <input id="tpl-name" placeholder="Nazwa szablonu" style="flex:1; height:48px; margin:0;" />
-        <input id="tpl-color" type="color" value="#e11d48" style="width:48px; height:48px; padding:0; border-radius:50%; flex-shrink:0; border:none; cursor:pointer;" />
+        <input id="tpl-color" type="color" value="#e11d48" style="width:48px; height:48px; padding:0; border-radius:50%; flex-shrink:0; border:2px solid #333; cursor:pointer; appearance:none; -webkit-appearance:none;" />
       </div>
       <div class="row">
         <input id="tpl-start" type="time" />
@@ -123,10 +123,18 @@
     let templates = JSON.parse(localStorage.getItem('sok_templates') || '[]')
     let sokOpen = false
 
+    // Prawdziwe święta państwowe w Polsce
     const holidays = {
-      '01-01': true, '01-06': true, '05-01': true, '05-03': true,
-      '08-15': true, '11-01': true, '11-11': true,
-      '12-24': true, '12-25': true, '12-26': true
+      '01-01': true, // Nowy Rok
+      '01-06': true, // Trzech Króli
+      '05-01': true, // Święto Pracy
+      '05-03': true, // Konstytucja 3 Maja
+      '08-15': true, // Wniebowzięcie NMP
+      '11-01': true, // Wszystkich Świętych
+      '11-11': true, // Święto Niepodległości
+      '12-24': true, // Wigilia (często traktowana)
+      '12-25': true, // Boże Narodzenie
+      '12-26': true  // Drugi dzień Bożego Narodzenia
     }
 
     function showView(id, el) {
@@ -240,7 +248,7 @@
         const hasShift = shifts.length > 0 && isCurrentMonth
         const shift = hasShift ? shifts[0] : null
         const bg = hasShift ? shift.color : 'transparent'
-        const times = hasShift ? `<div class="times">${shift.start || ''} – ${shift.end || ''}</div>` : ''
+        const times = hasShift ? `<div class="times">${shift.start || ''}–${shift.end || ''}</div>` : ''
 
         let classes = 'cal-day'
         if (!isCurrentMonth) classes += ' other-month'
