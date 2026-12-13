@@ -24,7 +24,7 @@
     .nav-item.active { color: #e11d48; }
     .cal-grid { display: grid; grid-template-columns: 28px repeat(7, 1fr); gap: 3px; text-align: center; margin-bottom: 12px; }
     .cal-day { padding: 4px 0 6px; border-radius: 8px; cursor: pointer; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; position: relative; }
-    .cal-day .times { font-size: 7px; line-height: 1.1; opacity: 0.9; margin-bottom: 1px; }
+    .cal-day .times { font-size: 7px; line-height: 1; opacity: 0.9; margin-bottom: 2px; white-space: nowrap; }
     .cal-day.sunday, .cal-day.holiday { color: #ef4444; font-weight: 700; }
     .cal-day.other-month { color: #555; }
     .cal-day.has-shift { color: #fff !important; font-weight: 700; }
@@ -98,9 +98,9 @@
   <div id="modal-template" class="modal">
     <div class="modal-box">
       <h3 style="margin-bottom:12px;">Nowy szablon</h3>
-      <div class="row" style="align-items: stretch;">
-        <input id="tpl-name" placeholder="Nazwa szablonu" style="flex:1; height:48px;" />
-        <input id="tpl-color" type="color" value="#e11d48" style="width:48px; height:48px; padding:0; border-radius:10px; flex-shrink:0;" />
+      <div class="row" style="align-items: center;">
+        <input id="tpl-name" placeholder="Nazwa szablonu" style="flex:1; height:48px; margin:0;" />
+        <input id="tpl-color" type="color" value="#e11d48" style="width:48px; height:48px; padding:0; border-radius:50%; flex-shrink:0; border:none; cursor:pointer;" />
       </div>
       <div class="row">
         <input id="tpl-start" type="time" />
@@ -121,7 +121,6 @@
     let currentDate = new Date()
     let selectedTemplateIndex = null
     let templates = JSON.parse(localStorage.getItem('sok_templates') || '[]')
-    let shifts = {} // dateStr -> shift object
     let sokOpen = false
 
     const holidays = {
@@ -161,22 +160,20 @@
       renderTemplates()
     }
 
-    async function deleteTemplate(i) {
+    function deleteTemplate(i) {
       if (!confirm('Usunąć ten szablon i wszystkie jego wystąpienia z kalendarza?')) return
       const tpl = templates[i]
-      // Usuń z bazy wszystkie dni z tym szablonem
-      const { data: allShifts } = await supabase.from('calendar_shifts').select('*')
-      if (allShifts) {
-        for (const s of allShifts) {
-          if (s.name === tpl.name && s.color === tpl.color) {
-            await supabase.from('calendar_shifts').delete().eq('id', s.id)
-          }
+      for (let key in localStorage) {
+        if (key.startsWith('sok_shifts_')) {
+          let shifts = JSON.parse(localStorage.getItem(key) || '[]')
+          shifts = shifts.filter(s => !(s.name === tpl.name && s.color === tpl.color))
+          if (shifts.length === 0) localStorage.removeItem(key)
+          else localStorage.setItem(key, JSON.stringify(shifts))
         }
       }
       templates.splice(i, 1)
       localStorage.setItem('sok_templates', JSON.stringify(templates))
       if (selectedTemplateIndex === i) selectedTemplateIndex = null
-      await loadShifts()
       renderTemplates()
       renderCalendar()
     }
@@ -205,14 +202,8 @@
       return Math.ceil((((date - yearStart) / 86400000) + 1)/7)
     }
 
-    async function loadShifts() {
-      const { data } = await supabase.from('calendar_shifts').select('*')
-      shifts = {}
-      if (data) {
-        data.forEach(s => {
-          shifts[s.date] = { name: s.name, color: s.color, start: s.start_time, end: s.end_time, id: s.id }
-        })
-      }
+    function getShiftsForDate(dateStr) {
+      return JSON.parse(localStorage.getItem('sok_shifts_' + dateStr) || '[]')
     }
 
     function renderCalendar() {
@@ -245,10 +236,11 @@
         const mmdd = dateStr.slice(5)
         const isSunday = date.getDay() === 0
         const isHoliday = holidays[mmdd]
-        const shift = shifts[dateStr]
-        const hasShift = !!shift && isCurrentMonth
+        const shifts = getShiftsForDate(dateStr)
+        const hasShift = shifts.length > 0 && isCurrentMonth
+        const shift = hasShift ? shifts[0] : null
         const bg = hasShift ? shift.color : 'transparent'
-        const times = hasShift ? `<div class="times">${shift.start || ''}<br>${shift.end || ''}</div>` : ''
+        const times = hasShift ? `<div class="times">${shift.start || ''} – ${shift.end || ''}</div>` : ''
 
         let classes = 'cal-day'
         if (!isCurrentMonth) classes += ' other-month'
@@ -264,34 +256,16 @@
       }
     }
 
-    async function onDayClick(dateStr, isCurrentMonth) {
+    function onDayClick(dateStr, isCurrentMonth) {
       if (!isCurrentMonth || selectedTemplateIndex === null) return
       const tpl = templates[selectedTemplateIndex]
-      const { data: { user } } = await supabase.auth.getUser()
-      // Usuń stary jeśli jest
-      if (shifts[dateStr]) {
-        await supabase.from('calendar_shifts').delete().eq('date', dateStr)
-      }
-      const { data, error } = await supabase.from('calendar_shifts').insert({
-        date: dateStr,
-        name: tpl.name,
-        color: tpl.color,
-        start_time: tpl.start,
-        end_time: tpl.end,
-        user_id: user.id
-      }).select().single()
-      if (!error) {
-        shifts[dateStr] = { name: tpl.name, color: tpl.color, start: tpl.start, end: tpl.end, id: data.id }
-        renderCalendar()
-      }
+      localStorage.setItem('sok_shifts_' + dateStr, JSON.stringify([tpl]))
+      renderCalendar()
     }
 
-    async function removeShift(dateStr) {
-      if (shifts[dateStr]) {
-        await supabase.from('calendar_shifts').delete().eq('date', dateStr)
-        delete shifts[dateStr]
-        renderCalendar()
-      }
+    function removeShift(dateStr) {
+      localStorage.removeItem('sok_shifts_' + dateStr)
+      renderCalendar()
     }
 
     function changeMonth(delta) {
@@ -325,7 +299,6 @@
       const { data: profile } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).single()
       if (profile?.role !== 'admin') { window.location.href = 'index.html'; return }
       document.getElementById('admin-name').textContent = profile.full_name || user.email
-      await loadShifts()
       renderCalendar()
       renderTemplates()
     }
