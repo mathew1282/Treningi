@@ -24,7 +24,7 @@
     .nav-item.active { color: #e11d48; }
     .cal-grid { display: grid; grid-template-columns: 28px repeat(7, 1fr); gap: 3px; text-align: center; margin-bottom: 12px; }
     .cal-day { padding: 2px 0 4px; border-radius: 8px; cursor: pointer; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; position: relative; }
-    .cal-day .times { font-size: 6px; line-height: 1; height: 7px; margin: 0; white-space: nowrap; opacity: 0.8; }
+    .cal-day .times { font-size: 6px; line-height: 1; height: 7px; margin: 0 0 1px 0; white-space: nowrap; opacity: 0.8; }
     .cal-day.sunday, .cal-day.holiday { color: #ef4444; font-weight: 700; }
     .cal-day.other-month { color: #555; }
     .cal-day.has-shift { color: #fff !important; font-weight: 700; }
@@ -41,24 +41,22 @@
     .row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
     .row > * { flex: 1; }
 
-    /* Wymuszenie koła na wyborze koloru */
-    input[type="color"]#tpl-color {
+    /* Idealne koło dla wyboru koloru */
+    #tpl-color {
       width: 48px !important;
       height: 48px !important;
+      min-width: 48px !important;
+      min-height: 48px !important;
       border-radius: 50% !important;
       padding: 0 !important;
-      border: 2px solid #444 !important;
+      border: 2px solid #555 !important;
       overflow: hidden !important;
       -webkit-appearance: none !important;
       appearance: none !important;
+      background: none !important;
     }
-    input[type="color"]#tpl-color::-webkit-color-swatch-wrapper {
-      padding: 0 !important;
-    }
-    input[type="color"]#tpl-color::-webkit-color-swatch {
-      border: none !important;
-      border-radius: 50% !important;
-    }
+    #tpl-color::-webkit-color-swatch-wrapper { padding: 0 !important; }
+    #tpl-color::-webkit-color-swatch { border: none !important; border-radius: 50% !important; }
   </style>
 </head>
 <body>
@@ -143,16 +141,9 @@
     let sokOpen = false
 
     const holidays = {
-      '01-01': true, // Nowy Rok
-      '01-06': true, // Trzech Króli
-      '05-01': true, // Święto Pracy
-      '05-03': true, // Konstytucja 3 Maja
-      '08-15': true, // Wniebowzięcie NMP
-      '11-01': true, // Wszystkich Świętych
-      '11-11': true, // Święto Niepodległości
-      '12-24': true, // Wigilia
-      '12-25': true, // Boże Narodzenie
-      '12-26': true  // Drugi dzień Bożego Narodzenia
+      '01-01': true, '01-06': true, '05-01': true, '05-03': true,
+      '08-15': true, '11-01': true, '11-11': true,
+      '12-24': true, '12-25': true, '12-26': true
     }
 
     function showView(id, el) {
