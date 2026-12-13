@@ -16,22 +16,26 @@
     .btn-primary { background: #e11d48; color: #fff; }
     .btn-secondary { background: #333; color: #fff; }
     .btn-logout { background: #333; color: #fff; }
+    .btn-save { background: #22c55e; color: #000; font-weight: 600; }
+    .btn-cancel { background: #ef4444; color: #fff; }
     input, select { padding: 12px; border: none; border-radius: 10px; background: #222; color: white; }
     .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #111; border-top: 1px solid #222; display: flex; justify-content: space-around; padding: 8px 0 12px; z-index: 100; }
     .nav-item { color: #777; text-decoration: none; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
     .nav-item.active { color: #e11d48; }
     .cal-grid { display: grid; grid-template-columns: 28px repeat(7, 1fr); gap: 3px; text-align: center; margin-bottom: 12px; }
-    .cal-day { padding: 6px 0; border-radius: 8px; cursor: pointer; position: relative; min-height: 46px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
-    .cal-day.holiday { color: #ef4444; font-weight: 700; }
-    .cal-day.has-shift { color: #fff; font-weight: 700; }
+    .cal-day { padding: 6px 0; border-radius: 8px; cursor: pointer; min-height: 46px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .cal-day.sunday, .cal-day.holiday { color: #ef4444; font-weight: 700; }
+    .cal-day.other-month { color: #555; }
+    .cal-day.has-shift { color: #fff !important; font-weight: 700; }
     .week-num { color: #666; font-size: 11px; display: flex; align-items: center; justify-content: center; }
-    .templates { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; }
-    .template-tile { width: 72px; height: 72px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; text-align: center; cursor: pointer; flex-shrink: 0; border: 3px solid transparent; }
+    .templates { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; align-items: center; }
+    .template-tile { width: 72px; height: 72px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; text-align: center; cursor: pointer; flex-shrink: 0; border: 3px solid transparent; position: relative; }
     .template-tile.active { border-color: #e11d48; }
+    .delete-tpl { position: absolute; top: -6px; right: -6px; background: #ef4444; color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
     .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center; }
     .modal.open { display: flex; }
-    .modal-box { background: #161616; padding: 20px; border-radius: 16px; width: 90%; max-width: 360px; }
-    .row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .modal-box { background: #161616; padding: 20px; border-radius: 16px; width: 90%; max-width: 380px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
     .row > * { flex: 1; }
   </style>
 </head>
@@ -92,15 +96,17 @@
     <div class="modal-box">
       <h3 style="margin-bottom:12px;">Nowy szablon</h3>
       <div class="row">
-        <input id="tpl-name" placeholder="Nazwa" />
-        <input id="tpl-color" type="color" value="#e11d48" style="height:48px;padding:4px;width:70px;" />
+        <input id="tpl-name" placeholder="Nazwa szablonu" style="flex:1;" />
+        <input id="tpl-color" type="color" value="#e11d48" style="width:52px;height:48px;padding:4px;border-radius:10px;" />
       </div>
       <div class="row">
         <input id="tpl-start" type="time" />
         <input id="tpl-end" type="time" />
       </div>
-      <button class="btn btn-primary" onclick="saveTemplate()">Zapisz</button>
-      <button class="btn btn-secondary" style="margin-top:8px;width:100%;" onclick="closeModal()">Anuluj</button>
+      <div class="row">
+        <button class="btn btn-save" onclick="saveTemplate()">Zapisz</button>
+        <button class="btn btn-cancel" onclick="closeModal()">Anuluj</button>
+      </div>
     </div>
   </div>
 
@@ -113,10 +119,10 @@
     let selectedTemplateIndex = null
     let templates = JSON.parse(localStorage.getItem('sok_templates') || '[]')
 
-    // Prosta lista świąt (możesz rozbudować)
     const holidays = {
       '01-01': true, '01-06': true, '05-01': true, '05-03': true,
-      '08-15': true, '11-01': true, '11-11': true, '12-25': true, '12-26': true
+      '08-15': true, '11-01': true, '11-11': true,
+      '12-24': true, '12-25': true, '12-26': true
     }
 
     function showView(id, el) {
@@ -138,6 +144,7 @@
       list.innerHTML = templates.map((t, i) => `
         <div class="template-tile ${selectedTemplateIndex===i?'active':''}" style="background:${t.color}" onclick="selectTemplate(${i})">
           ${t.name}
+          <div class="delete-tpl" onclick="event.stopPropagation(); deleteTemplate(${i})">×</div>
         </div>
       `).join('')
     }
@@ -145,6 +152,15 @@
     function selectTemplate(i) {
       selectedTemplateIndex = selectedTemplateIndex === i ? null : i
       renderTemplates()
+    }
+
+    function deleteTemplate(i) {
+      if (confirm('Usunąć ten szablon?')) {
+        templates.splice(i, 1)
+        localStorage.setItem('sok_templates', JSON.stringify(templates))
+        if (selectedTemplateIndex === i) selectedTemplateIndex = null
+        renderTemplates()
+      }
     }
 
     function openAddTemplate() { document.getElementById('modal-template').classList.add('open') }
@@ -183,30 +199,36 @@
       const grid = document.getElementById('calendar-grid')
       grid.innerHTML = '<div></div>' + ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'].map(d => `<div style="color:#888;font-size:11px;padding:4px 0;">${d}</div>`).join('')
 
-      let day = 1
-      let week = getWeekNumber(new Date(year, month, 1))
-      for (let row = 0; row < 6 && day <= last.getDate(); row++) {
-        grid.innerHTML += `<div class="week-num">${week}</div>`
-        for (let col = 0; col < 7; col++) {
-          if ((row === 0 && col < startDay) || day > last.getDate()) {
-            grid.innerHTML += '<div></div>'
-          } else {
-            const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`
-            const mmdd = dateStr.slice(5)
-            const isHoliday = holidays[mmdd]
-            const shifts = getShiftsForDate(dateStr)
-            const hasShift = shifts.length > 0
-            const bg = hasShift ? shifts[0].color : 'transparent'
-            grid.innerHTML += `
-              <div class="cal-day ${isHoliday?'holiday':''} ${hasShift?'has-shift':''}" 
-                   style="background:${bg}" 
-                   onclick="onDayClick('${dateStr}')">
-                ${day}
-              </div>`
-            day++
-          }
+      const totalCells = Math.ceil((startDay + last.getDate()) / 7) * 7
+      let week = getWeekNumber(first)
+
+      for (let i = 0; i < totalCells; i++) {
+        if (i % 7 === 0) {
+          grid.innerHTML += `<div class="week-num">${week}</div>`
+          week++
         }
-        week++
+
+        const dayOffset = i - startDay
+        const date = new Date(year, month, dayOffset + 1)
+        const isCurrentMonth = date.getMonth() === month
+        const dayNum = date.getDate()
+        const dateStr = date.toISOString().slice(0,10)
+        const mmdd = dateStr.slice(5)
+        const isSunday = date.getDay() === 0
+        const isHoliday = holidays[mmdd]
+        const shifts = getShiftsForDate(dateStr)
+        const hasShift = shifts.length > 0 && isCurrentMonth
+        const bg = hasShift ? shifts[0].color : 'transparent'
+
+        let classes = 'cal-day'
+        if (!isCurrentMonth) classes += ' other-month'
+        if (isSunday || isHoliday) classes += ' sunday holiday'
+        if (hasShift) classes += ' has-shift'
+
+        grid.innerHTML += `
+          <div class="${classes}" style="background:${bg}" onclick="onDayClick('${dateStr}', ${isCurrentMonth})">
+            ${dayNum}
+          </div>`
       }
     }
 
@@ -214,11 +236,9 @@
       return JSON.parse(localStorage.getItem('sok_shifts_' + dateStr) || '[]')
     }
 
-    function onDayClick(dateStr) {
-      if (selectedTemplateIndex === null) return
+    function onDayClick(dateStr, isCurrentMonth) {
+      if (!isCurrentMonth || selectedTemplateIndex === null) return
       const tpl = templates[selectedTemplateIndex]
-      const shifts = getShiftsForDate(dateStr)
-      // Zastąp lub dodaj (tu zastępujemy pierwszym)
       localStorage.setItem('sok_shifts_' + dateStr, JSON.stringify([tpl]))
       renderCalendar()
     }
