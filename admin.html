@@ -40,27 +40,13 @@
     .modal-box { background: #161616; padding: 20px; border-radius: 16px; width: 90%; max-width: 380px; }
     .row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
     .row > * { flex: 1; }
-
-    /* Mocne wymuszenie koła */
-    input#tpl-color {
-      width: 48px !important;
-      height: 48px !important;
-      border-radius: 50% !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      border: 2px solid #555 !important;
-      overflow: hidden !important;
-      -webkit-appearance: none !important;
-      appearance: none !important;
-      background-color: transparent !important;
-    }
-    input#tpl-color::-webkit-color-swatch-wrapper {
-      padding: 0 !important;
-      border-radius: 50% !important;
-    }
-    input#tpl-color::-webkit-color-swatch {
-      border: none !important;
-      border-radius: 50% !important;
+    .color-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid #555;
+      cursor: pointer;
+      flex-shrink: 0;
     }
   </style>
 </head>
@@ -122,7 +108,8 @@
       <h3 style="margin-bottom:12px;">Nowy szablon</h3>
       <div class="row" style="align-items: center;">
         <input id="tpl-name" placeholder="Nazwa szablonu" style="flex:1; height:48px; margin:0;" />
-        <input id="tpl-color" type="color" value="#e11d48" />
+        <div id="color-preview" class="color-circle" style="background:#e11d48;" onclick="document.getElementById('tpl-color').click()"></div>
+        <input id="tpl-color" type="color" value="#e11d48" style="display:none;" oninput="document.getElementById('color-preview').style.background=this.value" />
       </div>
       <div class="row">
         <input id="tpl-start" type="time" />
