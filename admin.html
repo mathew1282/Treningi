@@ -25,7 +25,8 @@
 
   <div id="view-treningi" class="view-section">
     <h2>Treningi</h2>
-    <p class="muted">Tutaj będą zatwierdzone treningi.</p>
+    <button class="btn btn-primary" onclick="openAddTraining()">+ Dodaj trening</button>
+    <div id="trainings-list" style="margin-top:16px;"></div>
   </div>
 
   <div id="view-klienci" class="view-section">
@@ -35,22 +36,26 @@
 
   <div id="view-wiecej" class="view-section">
     <h2>Więcej</h2>
-    <button class="btn btn-primary" onclick="showView('view-dodaj-uzytkownika')">Dodaj użytkownika</button>
+    <button class="btn btn-primary" onclick="showView('view-dodaj-klienta')">Dodaj klienta</button>
   </div>
 
-  <div id="view-dodaj-uzytkownika" class="view-section">
-    <h2>Dodaj użytkownika</h2>
-    <input id="new-fullname" placeholder="Imię i nazwisko" />
-    <input id="new-email" type="email" placeholder="Email" />
-    <input id="new-password" placeholder="Hasło" />
-    <select id="new-role">
-      <option value="client">Klient</option>
-      <option value="trainer">Trener</option>
-      <option value="admin">Admin</option>
-    </select>
-    <button class="btn btn-primary" onclick="addUser()">Dodaj</button>
-    <p id="add-user-msg"></p>
+  <div id="view-dodaj-klienta" class="view-section">
+    <h2>Dodaj klienta</h2>
+    <input id="client-name" placeholder="Imię i nazwisko" />
+    <input id="client-price" type="number" placeholder="Kwota za trening (zł)" />
+    <button class="btn btn-primary" onclick="addClient()">Zapisz klienta</button>
+    <p id="add-client-msg"></p>
     <button class="btn btn-secondary" onclick="showView('view-wiecej')">← Wróć</button>
+  </div>
+
+  <div id="view-klient-szczegoly" class="view-section">
+    <button class="btn btn-secondary" onclick="showView('view-klienci')">← Wróć</button>
+    <h2 id="detail-name"></h2>
+    <p id="detail-price" class="muted"></p>
+    <div id="detail-package"></div>
+    <div id="detail-balance"></div>
+    <button class="btn btn-primary" onclick="openBuyPackage()">Wykup karnet</button>
+    <div id="client-trainings" style="margin-top:16px;"></div>
   </div>
 
   <div class="bottom-nav">
@@ -59,6 +64,28 @@
     <a class="nav-item" onclick="showView('view-treningi', this)">Treningi</a>
     <a class="nav-item" onclick="showView('view-klienci', this)">Klienci</a>
     <a class="nav-item" onclick="showView('view-wiecej', this)">Więcej</a>
+  </div>
+
+  <!-- Modal dodaj trening -->
+  <div id="modal-training" class="modal">
+    <div class="modal-box">
+      <h3>Dodaj trening</h3>
+      <select id="training-client"></select>
+      <input id="training-date" type="datetime-local" />
+      <button class="btn btn-primary" onclick="saveTraining()">Zapisz</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-training')">Anuluj</button>
+    </div>
+  </div>
+
+  <!-- Modal wykup karnet -->
+  <div id="modal-package" class="modal">
+    <div class="modal-box">
+      <h3>Wykup karnet</h3>
+      <input id="pkg-entries" type="number" placeholder="Liczba wejść" />
+      <input id="pkg-price" type="number" placeholder="Cena karnetu (zł)" />
+      <button class="btn btn-primary" onclick="savePackage()">Zapisz</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-package')">Anuluj</button>
+    </div>
   </div>
 
   <script src="admin.js"></script>
