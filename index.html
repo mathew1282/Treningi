@@ -5,21 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0a0a0a" />
   <title>SOK Treningi – Logowanie</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           colors: {
-            sok: {
-              bg: '#0a0a0a',
-              card: '#161616',
-              border: '#2e2e2e',
-              accent: '#f43f5e',
-              muted: '#9ca3af',
-              success: '#22c55e',
-              warning: '#eab308'
-            }
+            sok: { bg: '#0a0a0a', card: '#161616', border: '#2e2e2e', accent: '#f43f5e', muted: '#9ca3af' }
           }
         }
       }
@@ -42,32 +35,68 @@
 
       <div class="space-y-4">
         <div>
-          <label class="text-xs text-sok-muted mb-1 block">Email lub telefon</label>
-          <input id="login-input" type="text" placeholder="np. email@example.com"
+          <label class="text-xs text-sok-muted mb-1 block">Email</label>
+          <input id="login-email" type="email" placeholder="email@example.com" autocomplete="email"
             class="w-full bg-sok-card border border-sok-border rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:border-sok-accent transition" />
         </div>
         <div>
           <label class="text-xs text-sok-muted mb-1 block">Hasło</label>
-          <input id="login-pass" type="password" placeholder="••••••••"
+          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password"
             class="w-full bg-sok-card border border-sok-border rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:border-sok-accent transition" />
         </div>
         <button onclick="doLogin()" class="w-full bg-sok-accent hover:bg-rose-600 active:scale-[0.98] transition rounded-xl py-3.5 font-semibold text-sm mt-2">
           Zaloguj się
         </button>
+        <p id="login-msg" class="text-sm text-center text-red-400 hidden"></p>
       </div>
     </div>
   </div>
 
   <script>
-    function doLogin() {
-      const input = document.getElementById('login-input').value.trim().toLowerCase();
-      // Tymczasowo – docelowo logowanie przez Supabase
-      if (input.includes('admin') || input === 'admin') {
-        window.location.href = 'admin.html';
+    const SUPABASE_URL = 'https://zqyqvxonrlccfufqcugt.supabase.co'
+    const SUPABASE_KEY = 'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+
+    async function doLogin() {
+      const email = document.getElementById('login-email').value.trim()
+      const password = document.getElementById('login-pass').value
+      const msg = document.getElementById('login-msg')
+      msg.classList.add('hidden')
+
+      if (!email || !password) {
+        msg.textContent = 'Podaj email i hasło'
+        msg.classList.remove('hidden')
+        return
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) {
+        msg.textContent = 'Błąd logowania: ' + error.message
+        msg.classList.remove('hidden')
+        return
+      }
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', data.user.id)
+        .single()
+
+      if (profile?.role === 'admin') {
+        window.location.href = 'admin.html'
       } else {
-        window.location.href = 'client.html';
+        window.location.href = 'client.html'
       }
     }
+
+    ;(async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+        if (profile?.role === 'admin') window.location.href = 'admin.html'
+        else window.location.href = 'client.html'
+      }
+    })()
   </script>
 </body>
 </html>
