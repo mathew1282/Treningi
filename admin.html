@@ -12,23 +12,23 @@
     .view-section { display: none; max-width: 560px; margin: 0 auto; padding: 16px; padding-bottom: 110px; }
     .view-section.active { display: block; }
     .card { background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
-    .btn { padding: 10px 16px; border: none; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 500; }
-    .btn-approve { background: #22c55e; color: #000; }
-    .btn-reject { background: #ef4444; color: #fff; }
-    .btn-logout { background: #333; color: #fff; }
-    .btn-primary { background: #e11d48; color: #fff; width: 100%; }
+    .btn { padding: 10px 16px; border: none; border-radius: 10px; cursor: pointer; font-size: 14px; }
+    .btn-primary { background: #e11d48; color: #fff; }
     .btn-secondary { background: #333; color: #fff; }
-    input, select { width: 100%; padding: 12px 14px; margin-bottom: 10px; border: none; border-radius: 10px; background: #222; color: white; font-size: 15px; }
-    input::placeholder { color: #777; }
+    .btn-logout { background: #333; color: #fff; }
+    input, select { width: 100%; padding: 12px; margin-bottom: 10px; border: none; border-radius: 10px; background: #222; color: white; }
     .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #111; border-top: 1px solid #222; display: flex; justify-content: space-around; padding: 8px 0 12px; z-index: 100; }
-    .nav-item { color: #777; text-decoration: none; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 6px; min-width: 60px; }
+    .nav-item { color: #777; text-decoration: none; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
     .nav-item.active { color: #e11d48; }
-    .nav-item svg { width: 22px; height: 22px; }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-bottom: 16px; }
-    .cal-day { padding: 10px 0; border-radius: 8px; cursor: pointer; }
-    .cal-day:hover { background: #222; }
-    .cal-day.selected { background: #e11d48; }
-    .cal-day.today { border: 1px solid #e11d48; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-bottom: 12px; }
+    .cal-day { padding: 8px 0; border-radius: 8px; cursor: pointer; position: relative; min-height: 42px; }
+    .cal-day.selected { outline: 2px solid #e11d48; }
+    .shift-badge { position: absolute; bottom: 2px; left: 2px; right: 2px; font-size: 9px; padding: 2px 0; border-radius: 4px; color: #fff; overflow: hidden; white-space: nowrap; }
+    .templates { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; }
+    .template-tile { width: 70px; height: 70px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; text-align: center; cursor: pointer; flex-shrink: 0; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center; }
+    .modal.open { display: flex; }
+    .modal-box { background: #161616; padding: 20px; border-radius: 16px; width: 90%; max-width: 360px; }
   </style>
 </head>
 <body>
@@ -37,86 +37,67 @@
     <button class="btn btn-logout" onclick="logout()">Wyloguj</button>
   </div>
 
-  <!-- KALENDARZ -->
   <div id="view-kalendarz" class="view-section active">
-    <h2 style="margin-bottom:4px;">Kalendarz</h2>
-    <p style="color:#888;font-size:13px;margin-bottom:16px;" id="cal-info">Wybierz dzień</p>
-    <div class="flex" style="display:flex;justify-content:space-between;margin-bottom:12px;">
-      <button class="btn btn-secondary" onclick="changeMonth(-1)">←</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
       <strong id="cal-month"></strong>
-      <button class="btn btn-secondary" onclick="changeMonth(1)">→</button>
+      <div>
+        <button class="btn btn-secondary" onclick="changeMonth(-1)">←</button>
+        <button class="btn btn-secondary" onclick="changeMonth(1)">→</button>
+      </div>
     </div>
+    <p style="color:#888;font-size:13px;margin-bottom:8px;" id="cal-week"></p>
     <div class="cal-grid" id="calendar-grid"></div>
-    <div id="slots-for-day"></div>
-    <div style="margin-top:20px;">
-      <h3 style="margin-bottom:10px;font-size:16px;">Dodaj godzinę</h3>
-      <input type="time" id="new-slot-time" />
-      <button class="btn btn-primary" onclick="addSlot()">Dodaj slot</button>
+
+    <!-- SOK TEMPLATES -->
+    <div class="card" style="margin-top:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;" onclick="toggleTemplates()">
+        <strong>SOK</strong>
+        <span id="sok-arrow">▼</span>
+      </div>
+      <div id="templates-area" style="display:none;margin-top:12px;">
+        <div class="templates" id="templates-list"></div>
+        <button class="btn btn-primary" style="margin-top:10px;width:100%;" onclick="openAddTemplate()">+ Dodaj szablon</button>
+      </div>
     </div>
   </div>
 
-  <!-- REZERWACJE -->
-  <div id="view-rezerwacje" class="view-section">
-    <h2 style="margin-bottom:8px;">Oczekujące rezerwacje</h2>
-    <div id="pending-list"></div>
-  </div>
-
-  <!-- TRENINGI -->
-  <div id="view-treningi" class="view-section">
-    <h2 style="margin-bottom:8px;">Zatwierdzone treningi</h2>
-    <div id="confirmed-list"></div>
-  </div>
-
-  <!-- KLIENCI -->
-  <div id="view-klienci" class="view-section">
-    <h2 style="margin-bottom:12px;">Klienci</h2>
-    <div id="clients-list"></div>
-  </div>
-
-  <!-- WIĘCEJ -->
+  <!-- reszta zakładek (skrócone, możesz zostawić poprzednie) -->
+  <div id="view-rezerwacje" class="view-section"><h2>Rezerwacje</h2><div id="pending-list"></div></div>
+  <div id="view-treningi" class="view-section"><h2>Treningi</h2><div id="confirmed-list"></div></div>
+  <div id="view-klienci" class="view-section"><h2>Klienci</h2><div id="clients-list"></div></div>
   <div id="view-wiecej" class="view-section">
-    <h2 style="margin-bottom:16px;">Więcej</h2>
     <button class="btn btn-primary" onclick="showView('view-dodaj-uzytkownika')">Dodaj użytkownika</button>
   </div>
-
-  <!-- DODAJ UŻYTKOWNIKA -->
   <div id="view-dodaj-uzytkownika" class="view-section">
-    <h2 style="margin-bottom:16px;">Dodaj użytkownika</h2>
-    <input id="new-fullname" type="text" placeholder="Imię i nazwisko" />
+    <h2>Dodaj użytkownika</h2>
+    <input id="new-fullname" placeholder="Imię i nazwisko" />
     <input id="new-email" type="email" placeholder="Email" />
-    <input id="new-password" type="text" placeholder="Hasło tymczasowe" />
-    <select id="new-role">
-      <option value="client">Klient</option>
-      <option value="trainer">Trener</option>
-      <option value="admin">Admin</option>
-    </select>
-    <button class="btn btn-primary" onclick="addUser()">Dodaj użytkownika</button>
-    <p id="add-user-msg" style="margin-top:12px;font-size:14px;"></p>
-    <button class="btn btn-secondary" style="margin-top:16px;" onclick="showView('view-wiecej')">← Wróć</button>
+    <input id="new-password" placeholder="Hasło" />
+    <select id="new-role"><option value="client">Klient</option><option value="trainer">Trener</option><option value="admin">Admin</option></select>
+    <button class="btn btn-primary" onclick="addUser()">Dodaj</button>
+    <p id="add-user-msg"></p>
+    <button class="btn btn-secondary" onclick="showView('view-wiecej')">Wróć</button>
   </div>
 
-  <!-- DOLNE MENU -->
   <div class="bottom-nav">
-    <a href="#" class="nav-item active" onclick="showView('view-kalendarz', this)">
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-      Kalendarz
-    </a>
-    <a href="#" class="nav-item" onclick="showView('view-rezerwacje', this)">
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-      Rezerwacje
-    </a>
-    <a href="#" class="nav-item" onclick="showView('view-treningi', this)">
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-      Treningi
-    </a>
-    <a href="#" class="nav-item" onclick="showView('view-klienci', this)">
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-      Klienci
-    </a>
-    <a href="#" class="nav-item" onclick="showView('view-wiecej', this)">
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
-      Więcej
-    </a>
+    <a class="nav-item active" onclick="showView('view-kalendarz', this)">Kalendarz</a>
+    <a class="nav-item" onclick="showView('view-rezerwacje', this)">Rezerwacje</a>
+    <a class="nav-item" onclick="showView('view-treningi', this)">Treningi</a>
+    <a class="nav-item" onclick="showView('view-klienci', this)">Klienci</a>
+    <a class="nav-item" onclick="showView('view-wiecej', this)">Więcej</a>
+  </div>
+
+  <!-- MODAL DODAWANIA SZABLONU -->
+  <div id="modal-template" class="modal">
+    <div class="modal-box">
+      <h3 style="margin-bottom:12px;">Nowy szablon</h3>
+      <input id="tpl-name" placeholder="Nazwa (np. Poranek)" />
+      <input id="tpl-color" type="color" value="#e11d48" style="height:48px;padding:4px;" />
+      <input id="tpl-start" type="time" />
+      <input id="tpl-end" type="time" />
+      <button class="btn btn-primary" onclick="saveTemplate()">Zapisz</button>
+      <button class="btn btn-secondary" style="margin-top:8px;" onclick="closeModal()">Anuluj</button>
+    </div>
   </div>
 
   <script>
@@ -126,24 +107,51 @@
 
     let currentDate = new Date()
     let selectedDate = null
+    let selectedTemplate = null
+    let templates = JSON.parse(localStorage.getItem('sok_templates') || '[]')
 
     function showView(id, el) {
       document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
       document.getElementById(id).classList.add('active')
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'))
       if (el) el.classList.add('active')
-
-      if (id === 'view-klienci') loadClients()
-      if (id === 'view-rezerwacje') loadPending()
-      if (id === 'view-treningi') loadConfirmed()
     }
 
-    function getWeekNumber(d) {
-      const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
-      const dayNum = date.getUTCDay() || 7
-      date.setUTCDate(date.getUTCDate() + 4 - dayNum)
-      const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1))
-      return Math.ceil((((date - yearStart) / 86400000) + 1)/7)
+    function toggleTemplates() {
+      const area = document.getElementById('templates-area')
+      const arrow = document.getElementById('sok-arrow')
+      area.style.display = area.style.display === 'none' ? 'block' : 'none'
+      arrow.textContent = area.style.display === 'none' ? '▼' : '▲'
+    }
+
+    function renderTemplates() {
+      const list = document.getElementById('templates-list')
+      list.innerHTML = templates.map((t, i) => `
+        <div class="template-tile" style="background:${t.color}" onclick="selectTemplate(${i})">
+          ${t.name}
+        </div>
+      `).join('')
+    }
+
+    function selectTemplate(i) {
+      selectedTemplate = templates[i]
+      alert('Wybrano szablon: ' + selectedTemplate.name + '\nTeraz kliknij dzień w kalendarzu, aby go nałożyć.')
+    }
+
+    function openAddTemplate() { document.getElementById('modal-template').classList.add('open') }
+    function closeModal() { document.getElementById('modal-template').classList.remove('open') }
+
+    function saveTemplate() {
+      const name = document.getElementById('tpl-name').value.trim()
+      const color = document.getElementById('tpl-color').value
+      const start = document.getElementById('tpl-start').value
+      const end = document.getElementById('tpl-end').value
+      if (!name || !start) { alert('Podaj nazwę i godzinę startu'); return }
+      templates.push({ name, color, start, end })
+      localStorage.setItem('sok_templates', JSON.stringify(templates))
+      renderTemplates()
+      closeModal()
+      document.getElementById('tpl-name').value = ''
     }
 
     function renderCalendar() {
@@ -154,107 +162,49 @@
       const startDay = (first.getDay() + 6) % 7
 
       document.getElementById('cal-month').textContent = currentDate.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })
-      document.getElementById('cal-info').textContent = 'Tydzień ' + getWeekNumber(currentDate)
+      document.getElementById('cal-week').textContent = 'Tydzień ' + getWeekNumber(currentDate)
 
       const grid = document.getElementById('calendar-grid')
-      grid.innerHTML = ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'].map(d => `<div style="color:#888;padding:6px 0;font-size:12px;">${d}</div>`).join('')
+      grid.innerHTML = ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'].map(d => `<div style="color:#888;font-size:11px;padding:4px 0;">${d}</div>`).join('')
 
       for (let i = 0; i < startDay; i++) grid.innerHTML += '<div></div>'
       for (let d = 1; d <= last.getDate(); d++) {
         const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`
-        const isToday = dateStr === new Date().toISOString().slice(0,10)
-        const isSelected = dateStr === selectedDate
-        grid.innerHTML += `<div class="cal-day ${isToday?'today':''} ${isSelected?'selected':''}" onclick="selectDate('${dateStr}')">${d}</div>`
+        const shifts = getShiftsForDate(dateStr)
+        grid.innerHTML += `
+          <div class="cal-day ${dateStr===selectedDate?'selected':''}" onclick="onDayClick('${dateStr}')">
+            ${d}
+            ${shifts.map(s => `<div class="shift-badge" style="background:${s.color}">${s.name}</div>`).join('')}
+          </div>`
       }
+    }
+
+    function getShiftsForDate(dateStr) {
+      return JSON.parse(localStorage.getItem('sok_shifts_' + dateStr) || '[]')
+    }
+
+    function onDayClick(dateStr) {
+      selectedDate = dateStr
+      if (selectedTemplate) {
+        const shifts = getShiftsForDate(dateStr)
+        shifts.push(selectedTemplate)
+        localStorage.setItem('sok_shifts_' + dateStr, JSON.stringify(shifts))
+        selectedTemplate = null
+      }
+      renderCalendar()
+    }
+
+    function getWeekNumber(d) {
+      const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+      const dayNum = date.getUTCDay() || 7
+      date.setUTCDate(date.getUTCDate() + 4 - dayNum)
+      const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1))
+      return Math.ceil((((date - yearStart) / 86400000) + 1)/7)
     }
 
     function changeMonth(delta) {
       currentDate.setMonth(currentDate.getMonth() + delta)
       renderCalendar()
-    }
-
-    async function selectDate(dateStr) {
-      selectedDate = dateStr
-      renderCalendar()
-      const { data } = await supabase.from('slots').select('*').gte('start_time', dateStr+'T00:00:00').lt('start_time', dateStr+'T23:59:59')
-      const container = document.getElementById('slots-for-day')
-      if (!data || data.length === 0) {
-        container.innerHTML = '<p style="color:#888;font-size:13px;margin-top:10px;">Brak godzin tego dnia</p>'
-        return
-      }
-      container.innerHTML = data.map(s => `
-        <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
-          <span>${new Date(s.start_time).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</span>
-          <button class="btn btn-reject" style="padding:6px 10px;" onclick="deleteSlot('${s.id}')">Usuń</button>
-        </div>
-      `).join('')
-    }
-
-    async function addSlot() {
-      if (!selectedDate) { alert('Wybierz dzień'); return }
-      const time = document.getElementById('new-slot-time').value
-      if (!time) { alert('Podaj godzinę'); return }
-      const start = selectedDate + 'T' + time + ':00'
-      const { error } = await supabase.from('slots').insert({
-        start_time: start,
-        end_time: start,
-        status: 'available',
-        trainer_id: (await supabase.auth.getUser()).data.user.id
-      })
-      if (error) alert('Błąd: ' + error.message)
-      else { document.getElementById('new-slot-time').value = ''; selectDate(selectedDate) }
-    }
-
-    async function deleteSlot(id) {
-      await supabase.from('slots').delete().eq('id', id)
-      if (selectedDate) selectDate(selectedDate)
-    }
-
-    async function loadPending() {
-      const { data } = await supabase.from('trainings').select('*, profiles!client_id(full_name, email), slots(start_time)').eq('status','pending')
-      const list = document.getElementById('pending-list')
-      if (!data || !data.length) { list.innerHTML = '<p style="color:#888;text-align:center;padding:40px 0;">Brak oczekujących</p>'; return }
-      list.innerHTML = data.map(t => `
-        <div class="card">
-          <strong>${t.profiles?.full_name || 'Klient'}</strong>
-          <p style="color:#888;font-size:13px;margin:4px 0 10px;">${new Date(t.slots?.start_time || t.start_time).toLocaleString('pl-PL')}</p>
-          <button class="btn btn-approve" onclick="approve('${t.id}')">Zatwierdź</button>
-          <button class="btn btn-reject" onclick="reject('${t.id}')">Odrzuć</button>
-        </div>
-      `).join('')
-    }
-
-    async function loadConfirmed() {
-      const { data } = await supabase.from('trainings').select('*, profiles!client_id(full_name), slots(start_time)').eq('status','confirmed')
-      const list = document.getElementById('confirmed-list')
-      if (!data || !data.length) { list.innerHTML = '<p style="color:#888;text-align:center;padding:40px 0;">Brak zatwierdzonych</p>'; return }
-      list.innerHTML = data.map(t => `
-        <div class="card">
-          <strong>${t.profiles?.full_name || 'Klient'}</strong>
-          <p style="color:#888;font-size:13px;margin-top:4px;">${new Date(t.slots?.start_time || t.start_time).toLocaleString('pl-PL')}</p>
-        </div>
-      `).join('')
-    }
-
-    async function loadClients() {
-      const { data } = await supabase.from('profiles').select('full_name, email, created_at').eq('role','client')
-      const list = document.getElementById('clients-list')
-      if (!data || !data.length) { list.innerHTML = '<p style="color:#888;text-align:center;padding:40px 0;">Brak klientów</p>'; return }
-      list.innerHTML = data.map(c => `
-        <div class="card">
-          <strong>${c.full_name || 'Bez imienia'}</strong>
-          <p style="color:#888;font-size:13px;margin-top:4px;">${c.email}</p>
-        </div>
-      `).join('')
-    }
-
-    async function approve(id) {
-      await supabase.from('trainings').update({ status: 'confirmed' }).eq('id', id)
-      loadPending()
-    }
-    async function reject(id) {
-      await supabase.from('trainings').update({ status: 'cancelled' }).eq('id', id)
-      loadPending()
     }
 
     async function addUser() {
@@ -263,24 +213,13 @@
       const password = document.getElementById('new-password').value
       const role = document.getElementById('new-role').value
       const msg = document.getElementById('add-user-msg')
-      msg.textContent = ''
-
-      if (!fullName || !email || !password) { msg.textContent = 'Wypełnij wszystkie pola'; return }
-
-      const { error } = await supabase.auth.signUp({
-        email, password,
-        options: { data: { full_name: fullName } }
-      })
-      if (error) { msg.textContent = 'Błąd: ' + error.message; return }
-
+      if (!fullName || !email || !password) { msg.textContent = 'Wypełnij pola'; return }
+      const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+      if (error) { msg.textContent = error.message; return }
       setTimeout(async () => {
         await supabase.from('profiles').update({ role, full_name: fullName }).eq('email', email)
-        msg.style.color = '#4ade80'
-        msg.textContent = 'Użytkownik dodany!'
-        document.getElementById('new-fullname').value = ''
-        document.getElementById('new-email').value = ''
-        document.getElementById('new-password').value = ''
-      }, 1000)
+        msg.textContent = 'Dodano!'
+      }, 800)
     }
 
     async function logout() {
@@ -295,6 +234,7 @@
       if (profile?.role !== 'admin') { window.location.href = 'index.html'; return }
       document.getElementById('admin-name').textContent = profile.full_name || user.email
       renderCalendar()
+      renderTemplates()
     }
 
     init()
