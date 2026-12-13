@@ -95,9 +95,9 @@
   <div id="modal-template" class="modal">
     <div class="modal-box">
       <h3 style="margin-bottom:12px;">Nowy szablon</h3>
-      <div class="row">
-        <input id="tpl-name" placeholder="Nazwa szablonu" style="flex:1;" />
-        <input id="tpl-color" type="color" value="#e11d48" style="width:52px;height:48px;padding:4px;border-radius:10px;" />
+      <div class="row" style="align-items: stretch;">
+        <input id="tpl-name" placeholder="Nazwa szablonu" style="flex:1; height:48px;" />
+        <input id="tpl-color" type="color" value="#e11d48" style="width:48px; height:48px; padding:0; border-radius:10px; flex-shrink:0;" />
       </div>
       <div class="row">
         <input id="tpl-start" type="time" />
@@ -155,12 +155,23 @@
     }
 
     function deleteTemplate(i) {
-      if (confirm('Usunąć ten szablon?')) {
-        templates.splice(i, 1)
-        localStorage.setItem('sok_templates', JSON.stringify(templates))
-        if (selectedTemplateIndex === i) selectedTemplateIndex = null
-        renderTemplates()
+      if (!confirm('Usunąć ten szablon i wszystkie jego wystąpienia z kalendarza?')) return
+
+      const tpl = templates[i]
+      for (let key in localStorage) {
+        if (key.startsWith('sok_shifts_')) {
+          let shifts = JSON.parse(localStorage.getItem(key) || '[]')
+          shifts = shifts.filter(s => !(s.name === tpl.name && s.color === tpl.color))
+          if (shifts.length === 0) localStorage.removeItem(key)
+          else localStorage.setItem(key, JSON.stringify(shifts))
+        }
       }
+
+      templates.splice(i, 1)
+      localStorage.setItem('sok_templates', JSON.stringify(templates))
+      if (selectedTemplateIndex === i) selectedTemplateIndex = null
+      renderTemplates()
+      renderCalendar()
     }
 
     function openAddTemplate() { document.getElementById('modal-template').classList.add('open') }
