@@ -5,49 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>SOK Treningi – Admin</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #0a0a0a; color: #fff; min-height: 100vh; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #111; border-bottom: 1px solid #222; position: sticky; top: 0; z-index: 50; }
-    .view-section { display: none; max-width: 560px; margin: 0 auto; padding: 16px; padding-bottom: 110px; }
-    .view-section.active { display: block; }
-    .card { background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
-    .btn { padding: 10px 16px; border: none; border-radius: 10px; cursor: pointer; font-size: 14px; }
-    .btn-primary { background: #e11d48; color: #fff; }
-    .btn-secondary { background: #333; color: #fff; }
-    .btn-logout { background: #333; color: #fff; }
-    .btn-save { background: #22c55e; color: #000; font-weight: 600; }
-    .btn-cancel { background: #ef4444; color: #fff; }
-    input, select { padding: 12px; border: none; border-radius: 10px; background: #222; color: white; }
-    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #111; border-top: 1px solid #222; display: flex; justify-content: space-around; padding: 8px 0 12px; z-index: 100; }
-    .nav-item { color: #777; text-decoration: none; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-    .nav-item.active { color: #e11d48; }
-    .cal-grid { display: grid; grid-template-columns: 28px repeat(7, 1fr); gap: 3px; text-align: center; margin-bottom: 12px; }
-    .cal-day { padding: 2px 0 4px; border-radius: 8px; cursor: pointer; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; position: relative; }
-    .cal-day .times { font-size: 6px; line-height: 1; height: 7px; margin: 0; white-space: nowrap; opacity: 0.8; }
-    .cal-day.other-month { color: #555; }
-    .cal-day.has-shift { color: #fff !important; font-weight: 700; }
-    .week-num { color: #666; font-size: 11px; display: flex; align-items: center; justify-content: center; }
-    .templates { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; align-items: center; }
-    .template-tile { width: 72px; height: 72px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; text-align: center; cursor: pointer; flex-shrink: 0; border: 3px solid transparent; position: relative; }
-    .template-tile.active { border-color: #e11d48; }
-    .delete-tpl { position: absolute; top: -6px; right: -6px; background: #ef4444; color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-    .cal-delete { position: absolute; top: 2px; right: 2px; background: #ef4444; color: #fff; width: 16px; height: 16px; border-radius: 50%; font-size: 11px; display: none; align-items: center; justify-content: center; cursor: pointer; }
-    .sok-open .cal-delete { display: flex; }
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center; }
-    .modal.open { display: flex; }
-    .modal-box { background: #161616; padding: 20px; border-radius: 16px; width: 90%; max-width: 380px; }
-    .row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
-    .row > * { flex: 1; }
-    .color-circle {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      border: 2px solid #555;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-  </style>
+  <link rel="stylesheet" href="admin.css" />
 </head>
 <body>
   <div class="top-bar">
@@ -56,42 +14,43 @@
   </div>
 
   <div id="view-kalendarz" class="view-section active">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong id="cal-month"></strong>
-      <div>
-        <button class="btn btn-secondary" onclick="changeMonth(-1)">←</button>
-        <button class="btn btn-secondary" onclick="changeMonth(1)">→</button>
-      </div>
-    </div>
-    <div class="cal-grid" id="calendar-grid"></div>
-
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;" onclick="toggleTemplates()">
-        <strong>SOK</strong>
-        <span id="sok-arrow">▼</span>
-      </div>
-      <div id="templates-area" style="display:none;margin-top:12px;">
-        <div class="templates" id="templates-list"></div>
-        <button class="btn btn-primary" style="margin-top:10px;width:100%;" onclick="openAddTemplate()">+ Dodaj szablon</button>
-      </div>
-    </div>
+    <h2>Kalendarz</h2>
+    <p class="muted">Tutaj będzie kalendarz.</p>
   </div>
 
-  <div id="view-rezerwacje" class="view-section"><h2>Rezerwacje</h2><div id="pending-list"></div></div>
-  <div id="view-treningi" class="view-section"><h2>Treningi</h2><div id="confirmed-list"></div></div>
-  <div id="view-klienci" class="view-section"><h2>Klienci</h2><div id="clients-list"></div></div>
+  <div id="view-rezerwacje" class="view-section">
+    <h2>Rezerwacje</h2>
+    <p class="muted">Tutaj będą oczekujące rezerwacje.</p>
+  </div>
+
+  <div id="view-treningi" class="view-section">
+    <h2>Treningi</h2>
+    <p class="muted">Tutaj będą zatwierdzone treningi.</p>
+  </div>
+
+  <div id="view-klienci" class="view-section">
+    <h2>Klienci</h2>
+    <div id="clients-list"></div>
+  </div>
+
   <div id="view-wiecej" class="view-section">
+    <h2>Więcej</h2>
     <button class="btn btn-primary" onclick="showView('view-dodaj-uzytkownika')">Dodaj użytkownika</button>
   </div>
+
   <div id="view-dodaj-uzytkownika" class="view-section">
     <h2>Dodaj użytkownika</h2>
-    <input id="new-fullname" placeholder="Imię i nazwisko" style="width:100%;margin-bottom:8px;" />
-    <input id="new-email" type="email" placeholder="Email" style="width:100%;margin-bottom:8px;" />
-    <input id="new-password" placeholder="Hasło" style="width:100%;margin-bottom:8px;" />
-    <select id="new-role" style="width:100%;margin-bottom:12px;"><option value="client">Klient</option><option value="trainer">Trener</option><option value="admin">Admin</option></select>
+    <input id="new-fullname" placeholder="Imię i nazwisko" />
+    <input id="new-email" type="email" placeholder="Email" />
+    <input id="new-password" placeholder="Hasło" />
+    <select id="new-role">
+      <option value="client">Klient</option>
+      <option value="trainer">Trener</option>
+      <option value="admin">Admin</option>
+    </select>
     <button class="btn btn-primary" onclick="addUser()">Dodaj</button>
     <p id="add-user-msg"></p>
-    <button class="btn btn-secondary" onclick="showView('view-wiecej')">Wróć</button>
+    <button class="btn btn-secondary" onclick="showView('view-wiecej')">← Wróć</button>
   </div>
 
   <div class="bottom-nav">
@@ -102,206 +61,6 @@
     <a class="nav-item" onclick="showView('view-wiecej', this)">Więcej</a>
   </div>
 
-  <div id="modal-template" class="modal">
-    <div class="modal-box">
-      <h3 style="margin-bottom:12px;">Nowy szablon</h3>
-      <div class="row" style="align-items: center;">
-        <input id="tpl-name" placeholder="Nazwa szablonu" style="flex:1; height:48px; margin:0;" />
-        <div id="color-preview" class="color-circle" style="background:#e11d48;" onclick="document.getElementById('tpl-color').click()"></div>
-        <input id="tpl-color" type="color" value="#e11d48" style="display:none;" oninput="document.getElementById('color-preview').style.background=this.value" />
-      </div>
-      <div class="row">
-        <input id="tpl-start" type="time" />
-        <input id="tpl-end" type="time" />
-      </div>
-      <div class="row">
-        <button class="btn btn-save" onclick="saveTemplate()">Zapisz</button>
-        <button class="btn btn-cancel" onclick="closeModal()">Anuluj</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const SUPABASE_URL = 'https://zqyqvxonrlccfufqcugt.supabase.co'
-    const SUPABASE_KEY = 'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
-
-    let currentDate = new Date()
-    let selectedTemplateIndex = null
-    let templates = JSON.parse(localStorage.getItem('sok_templates') || '[]')
-    let sokOpen = false
-
-    function showView(id, el) {
-      document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
-      document.getElementById(id).classList.add('active')
-      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'))
-      if (el) el.classList.add('active')
-    }
-
-    function toggleTemplates() {
-      const area = document.getElementById('templates-area')
-      const arrow = document.getElementById('sok-arrow')
-      sokOpen = area.style.display === 'none'
-      area.style.display = sokOpen ? 'block' : 'none'
-      arrow.textContent = sokOpen ? '▲' : '▼'
-      document.getElementById('calendar-grid').classList.toggle('sok-open', sokOpen)
-    }
-
-    function renderTemplates() {
-      const list = document.getElementById('templates-list')
-      list.innerHTML = templates.map((t, i) => `
-        <div class="template-tile ${selectedTemplateIndex===i?'active':''}" style="background:${t.color}" onclick="selectTemplate(${i})">
-          ${t.name}
-          <div class="delete-tpl" onclick="event.stopPropagation(); deleteTemplate(${i})">×</div>
-        </div>
-      `).join('')
-    }
-
-    function selectTemplate(i) {
-      selectedTemplateIndex = selectedTemplateIndex === i ? null : i
-      renderTemplates()
-    }
-
-    function deleteTemplate(i) {
-      if (!confirm('Usunąć ten szablon i wszystkie jego wystąpienia z kalendarza?')) return
-      const tpl = templates[i]
-      for (let key in localStorage) {
-        if (key.startsWith('sok_shifts_')) {
-          let shifts = JSON.parse(localStorage.getItem(key) || '[]')
-          shifts = shifts.filter(s => !(s.name === tpl.name && s.color === tpl.color))
-          if (shifts.length === 0) localStorage.removeItem(key)
-          else localStorage.setItem(key, JSON.stringify(shifts))
-        }
-      }
-      templates.splice(i, 1)
-      localStorage.setItem('sok_templates', JSON.stringify(templates))
-      if (selectedTemplateIndex === i) selectedTemplateIndex = null
-      renderTemplates()
-      renderCalendar()
-    }
-
-    function openAddTemplate() { document.getElementById('modal-template').classList.add('open') }
-    function closeModal() { document.getElementById('modal-template').classList.remove('open') }
-
-    function saveTemplate() {
-      const name = document.getElementById('tpl-name').value.trim()
-      const color = document.getElementById('tpl-color').value
-      const start = document.getElementById('tpl-start').value
-      const end = document.getElementById('tpl-end').value
-      if (!name || !start) { alert('Podaj nazwę i godzinę startu'); return }
-      templates.push({ name, color, start, end })
-      localStorage.setItem('sok_templates', JSON.stringify(templates))
-      renderTemplates()
-      closeModal()
-      document.getElementById('tpl-name').value = ''
-    }
-
-    function getWeekNumber(d) {
-      const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
-      const dayNum = date.getUTCDay() || 7
-      date.setUTCDate(date.getUTCDate() + 4 - dayNum)
-      const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1))
-      return Math.ceil((((date - yearStart) / 86400000) + 1)/7)
-    }
-
-    function getShiftsForDate(dateStr) {
-      return JSON.parse(localStorage.getItem('sok_shifts_' + dateStr) || '[]')
-    }
-
-    function renderCalendar() {
-      const year = currentDate.getFullYear()
-      const month = currentDate.getMonth()
-      const first = new Date(year, month, 1)
-      const last = new Date(year, month + 1, 0)
-      const startDay = (first.getDay() + 6) % 7
-
-      document.getElementById('cal-month').textContent = currentDate.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })
-
-      const grid = document.getElementById('calendar-grid')
-      grid.innerHTML = '<div></div>' + ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'].map(d => `<div style="color:#888;font-size:11px;padding:4px 0;">${d}</div>`).join('')
-      grid.classList.toggle('sok-open', sokOpen)
-
-      const totalCells = Math.ceil((startDay + last.getDate()) / 7) * 7
-      let week = getWeekNumber(first)
-
-      for (let i = 0; i < totalCells; i++) {
-        if (i % 7 === 0) {
-          grid.innerHTML += `<div class="week-num">${week}</div>`
-          week++
-        }
-
-        const dayOffset = i - startDay
-        const date = new Date(year, month, dayOffset + 1)
-        const isCurrentMonth = date.getMonth() === month
-        const dayNum = date.getDate()
-        const dateStr = date.toISOString().slice(0,10)
-        const shifts = getShiftsForDate(dateStr)
-        const hasShift = shifts.length > 0 && isCurrentMonth
-        const shift = hasShift ? shifts[0] : null
-        const bg = hasShift ? shift.color : 'transparent'
-        const times = hasShift ? `<div class="times">${shift.start || ''}–${shift.end || ''}</div>` : ''
-
-        let classes = 'cal-day'
-        if (!isCurrentMonth) classes += ' other-month'
-        if (hasShift) classes += ' has-shift'
-
-        grid.innerHTML += `
-          <div class="${classes}" style="background:${bg}" onclick="onDayClick('${dateStr}', ${isCurrentMonth})">
-            ${times}
-            ${dayNum}
-            ${hasShift ? `<div class="cal-delete" onclick="event.stopPropagation(); removeShift('${dateStr}')">×</div>` : ''}
-          </div>`
-      }
-    }
-
-    function onDayClick(dateStr, isCurrentMonth) {
-      if (!isCurrentMonth || selectedTemplateIndex === null) return
-      const tpl = templates[selectedTemplateIndex]
-      localStorage.setItem('sok_shifts_' + dateStr, JSON.stringify([tpl]))
-      renderCalendar()
-    }
-
-    function removeShift(dateStr) {
-      localStorage.removeItem('sok_shifts_' + dateStr)
-      renderCalendar()
-    }
-
-    function changeMonth(delta) {
-      currentDate.setMonth(currentDate.getMonth() + delta)
-      renderCalendar()
-    }
-
-    async function addUser() {
-      const fullName = document.getElementById('new-fullname').value.trim()
-      const email = document.getElementById('new-email').value.trim()
-      const password = document.getElementById('new-password').value
-      const role = document.getElementById('new-role').value
-      const msg = document.getElementById('add-user-msg')
-      if (!fullName || !email || !password) { msg.textContent = 'Wypełnij pola'; return }
-      const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
-      if (error) { msg.textContent = error.message; return }
-      setTimeout(async () => {
-        await supabase.from('profiles').update({ role, full_name: fullName }).eq('email', email)
-        msg.textContent = 'Dodano!'
-      }, 800)
-    }
-
-    async function logout() {
-      await supabase.auth.signOut()
-      window.location.href = 'index.html'
-    }
-
-    async function init() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { window.location.href = 'index.html'; return }
-      const { data: profile } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).single()
-      if (profile?.role !== 'admin') { window.location.href = 'index.html'; return }
-      document.getElementById('admin-name').textContent = profile.full_name || user.email
-      renderCalendar()
-      renderTemplates()
-    }
-
-    init()
-  </script>
+  <script src="admin.js"></script>
 </body>
 </html>
