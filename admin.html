@@ -9,17 +9,26 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #0a0a0a; color: #fff; min-height: 100vh; }
     .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #111; border-bottom: 1px solid #222; position: sticky; top: 0; z-index: 50; }
-    .view-section { display: none; max-width: 560px; margin: 0 auto; padding: 16px; padding-bottom: 100px; }
+    .view-section { display: none; max-width: 560px; margin: 0 auto; padding: 16px; padding-bottom: 110px; }
     .view-section.active { display: block; }
     .card { background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
-    .btn { padding: 8px 14px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; }
+    .btn { padding: 10px 16px; border: none; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 500; }
     .btn-approve { background: #22c55e; color: #000; }
     .btn-reject { background: #ef4444; color: #fff; }
     .btn-logout { background: #333; color: #fff; }
+    .btn-primary { background: #e11d48; color: #fff; width: 100%; }
+    .btn-secondary { background: #333; color: #fff; }
+    input, select { width: 100%; padding: 12px 14px; margin-bottom: 10px; border: none; border-radius: 10px; background: #222; color: white; font-size: 15px; }
+    input::placeholder { color: #777; }
     .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #111; border-top: 1px solid #222; display: flex; justify-content: space-around; padding: 8px 0 12px; z-index: 100; }
     .nav-item { color: #777; text-decoration: none; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 6px; min-width: 60px; }
     .nav-item.active { color: #e11d48; }
     .nav-item svg { width: 22px; height: 22px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; margin-bottom: 16px; }
+    .cal-day { padding: 10px 0; border-radius: 8px; cursor: pointer; }
+    .cal-day:hover { background: #222; }
+    .cal-day.selected { background: #e11d48; }
+    .cal-day.today { border: 1px solid #e11d48; }
   </style>
 </head>
 <body>
@@ -28,42 +37,62 @@
     <button class="btn btn-logout" onclick="logout()">Wyloguj</button>
   </div>
 
-  <!-- 1. KALENDARZ -->
+  <!-- KALENDARZ -->
   <div id="view-kalendarz" class="view-section active">
-    <h2 style="margin-bottom:8px;">Kalendarz</h2>
-    <p style="color:#888;font-size:13px;margin-bottom:16px;">Zmiany i sloty</p>
-    <div class="card">
-      <p style="color:#aaa;">Tu będzie kalendarz z możliwością dodawania godzin.</p>
-      <p style="color:#666;font-size:13px;margin-top:8px;">(w kolejnym kroku dodamy pełny kalendarz)</p>
+    <h2 style="margin-bottom:4px;">Kalendarz</h2>
+    <p style="color:#888;font-size:13px;margin-bottom:16px;" id="cal-info">Wybierz dzień</p>
+    <div class="flex" style="display:flex;justify-content:space-between;margin-bottom:12px;">
+      <button class="btn btn-secondary" onclick="changeMonth(-1)">←</button>
+      <strong id="cal-month"></strong>
+      <button class="btn btn-secondary" onclick="changeMonth(1)">→</button>
+    </div>
+    <div class="cal-grid" id="calendar-grid"></div>
+    <div id="slots-for-day"></div>
+    <div style="margin-top:20px;">
+      <h3 style="margin-bottom:10px;font-size:16px;">Dodaj godzinę</h3>
+      <input type="time" id="new-slot-time" />
+      <button class="btn btn-primary" onclick="addSlot()">Dodaj slot</button>
     </div>
   </div>
 
-  <!-- 2. REZERWACJE -->
+  <!-- REZERWACJE -->
   <div id="view-rezerwacje" class="view-section">
     <h2 style="margin-bottom:8px;">Oczekujące rezerwacje</h2>
-    <p style="color:#888;font-size:13px;margin-bottom:16px;">Do zatwierdzenia</p>
     <div id="pending-list"></div>
   </div>
 
-  <!-- 3. TRENINGI -->
+  <!-- TRENINGI -->
   <div id="view-treningi" class="view-section">
-    <h2 style="margin-bottom:8px;">Treningi</h2>
-    <p style="color:#888;font-size:13px;margin-bottom:16px;">Zatwierdzone</p>
+    <h2 style="margin-bottom:8px;">Zatwierdzone treningi</h2>
     <div id="confirmed-list"></div>
   </div>
 
-  <!-- 4. KLIENCI -->
+  <!-- KLIENCI -->
   <div id="view-klienci" class="view-section">
-    <h2 style="margin-bottom:8px;">Klienci</h2>
+    <h2 style="margin-bottom:12px;">Klienci</h2>
     <div id="clients-list"></div>
   </div>
 
-  <!-- 5. WIĘCEJ -->
+  <!-- WIĘCEJ -->
   <div id="view-wiecej" class="view-section">
     <h2 style="margin-bottom:16px;">Więcej</h2>
-    <div class="card">
-      <p>Tu będą ustawienia, dodawanie użytkowników itd.</p>
-    </div>
+    <button class="btn btn-primary" onclick="showView('view-dodaj-uzytkownika')">Dodaj użytkownika</button>
+  </div>
+
+  <!-- DODAJ UŻYTKOWNIKA -->
+  <div id="view-dodaj-uzytkownika" class="view-section">
+    <h2 style="margin-bottom:16px;">Dodaj użytkownika</h2>
+    <input id="new-fullname" type="text" placeholder="Imię i nazwisko" />
+    <input id="new-email" type="email" placeholder="Email" />
+    <input id="new-password" type="text" placeholder="Hasło tymczasowe" />
+    <select id="new-role">
+      <option value="client">Klient</option>
+      <option value="trainer">Trener</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button class="btn btn-primary" onclick="addUser()">Dodaj użytkownika</button>
+    <p id="add-user-msg" style="margin-top:12px;font-size:14px;"></p>
+    <button class="btn btn-secondary" style="margin-top:16px;" onclick="showView('view-wiecej')">← Wróć</button>
   </div>
 
   <!-- DOLNE MENU -->
@@ -95,48 +124,126 @@
     const SUPABASE_KEY = 'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
     const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
 
+    let currentDate = new Date()
+    let selectedDate = null
+
     function showView(id, el) {
       document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
       document.getElementById(id).classList.add('active')
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'))
       if (el) el.classList.add('active')
+
+      if (id === 'view-klienci') loadClients()
+      if (id === 'view-rezerwacje') loadPending()
+      if (id === 'view-treningi') loadConfirmed()
     }
 
-    async function init() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { window.location.href = 'index.html'; return }
+    function getWeekNumber(d) {
+      const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+      const dayNum = date.getUTCDay() || 7
+      date.setUTCDate(date.getUTCDate() + 4 - dayNum)
+      const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1))
+      return Math.ceil((((date - yearStart) / 86400000) + 1)/7)
+    }
 
-      const { data: profile } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).single()
-      if (profile?.role !== 'admin') { window.location.href = 'index.html'; return }
-      document.getElementById('admin-name').textContent = profile.full_name || user.email
+    function renderCalendar() {
+      const year = currentDate.getFullYear()
+      const month = currentDate.getMonth()
+      const first = new Date(year, month, 1)
+      const last = new Date(year, month + 1, 0)
+      const startDay = (first.getDay() + 6) % 7
 
-      loadPending()
+      document.getElementById('cal-month').textContent = currentDate.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })
+      document.getElementById('cal-info').textContent = 'Tydzień ' + getWeekNumber(currentDate)
+
+      const grid = document.getElementById('calendar-grid')
+      grid.innerHTML = ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'].map(d => `<div style="color:#888;padding:6px 0;font-size:12px;">${d}</div>`).join('')
+
+      for (let i = 0; i < startDay; i++) grid.innerHTML += '<div></div>'
+      for (let d = 1; d <= last.getDate(); d++) {
+        const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+        const isToday = dateStr === new Date().toISOString().slice(0,10)
+        const isSelected = dateStr === selectedDate
+        grid.innerHTML += `<div class="cal-day ${isToday?'today':''} ${isSelected?'selected':''}" onclick="selectDate('${dateStr}')">${d}</div>`
+      }
+    }
+
+    function changeMonth(delta) {
+      currentDate.setMonth(currentDate.getMonth() + delta)
+      renderCalendar()
+    }
+
+    async function selectDate(dateStr) {
+      selectedDate = dateStr
+      renderCalendar()
+      const { data } = await supabase.from('slots').select('*').gte('start_time', dateStr+'T00:00:00').lt('start_time', dateStr+'T23:59:59')
+      const container = document.getElementById('slots-for-day')
+      if (!data || data.length === 0) {
+        container.innerHTML = '<p style="color:#888;font-size:13px;margin-top:10px;">Brak godzin tego dnia</p>'
+        return
+      }
+      container.innerHTML = data.map(s => `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>${new Date(s.start_time).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</span>
+          <button class="btn btn-reject" style="padding:6px 10px;" onclick="deleteSlot('${s.id}')">Usuń</button>
+        </div>
+      `).join('')
+    }
+
+    async function addSlot() {
+      if (!selectedDate) { alert('Wybierz dzień'); return }
+      const time = document.getElementById('new-slot-time').value
+      if (!time) { alert('Podaj godzinę'); return }
+      const start = selectedDate + 'T' + time + ':00'
+      const { error } = await supabase.from('slots').insert({
+        start_time: start,
+        end_time: start,
+        status: 'available',
+        trainer_id: (await supabase.auth.getUser()).data.user.id
+      })
+      if (error) alert('Błąd: ' + error.message)
+      else { document.getElementById('new-slot-time').value = ''; selectDate(selectedDate) }
+    }
+
+    async function deleteSlot(id) {
+      await supabase.from('slots').delete().eq('id', id)
+      if (selectedDate) selectDate(selectedDate)
     }
 
     async function loadPending() {
-      const { data } = await supabase
-        .from('trainings')
-        .select('*, profiles!client_id(full_name, email), slots(start_time)')
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false })
-
+      const { data } = await supabase.from('trainings').select('*, profiles!client_id(full_name, email), slots(start_time)').eq('status','pending')
       const list = document.getElementById('pending-list')
-      if (!data || data.length === 0) {
-        list.innerHTML = '<p style="color:#888;text-align:center;padding:40px 0;">Brak oczekujących rezerwacji</p>'
-        return
-      }
+      if (!data || !data.length) { list.innerHTML = '<p style="color:#888;text-align:center;padding:40px 0;">Brak oczekujących</p>'; return }
       list.innerHTML = data.map(t => `
         <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:start;">
-            <div>
-              <strong>${t.profiles?.full_name || t.profiles?.email || 'Klient'}</strong>
-              <p style="color:#888;font-size:13px;margin-top:4px;">${new Date(t.slots?.start_time || t.start_time).toLocaleString('pl-PL')}</p>
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button class="btn btn-approve" onclick="approve('${t.id}')">Zatwierdź</button>
-              <button class="btn btn-reject" onclick="reject('${t.id}')">Odrzuć</button>
-            </div>
-          </div>
+          <strong>${t.profiles?.full_name || 'Klient'}</strong>
+          <p style="color:#888;font-size:13px;margin:4px 0 10px;">${new Date(t.slots?.start_time || t.start_time).toLocaleString('pl-PL')}</p>
+          <button class="btn btn-approve" onclick="approve('${t.id}')">Zatwierdź</button>
+          <button class="btn btn-reject" onclick="reject('${t.id}')">Odrzuć</button>
+        </div>
+      `).join('')
+    }
+
+    async function loadConfirmed() {
+      const { data } = await supabase.from('trainings').select('*, profiles!client_id(full_name), slots(start_time)').eq('status','confirmed')
+      const list = document.getElementById('confirmed-list')
+      if (!data || !data.length) { list.innerHTML = '<p style="color:#888;text-align:center;padding:40px 0;">Brak zatwierdzonych</p>'; return }
+      list.innerHTML = data.map(t => `
+        <div class="card">
+          <strong>${t.profiles?.full_name || 'Klient'}</strong>
+          <p style="color:#888;font-size:13px;margin-top:4px;">${new Date(t.slots?.start_time || t.start_time).toLocaleString('pl-PL')}</p>
+        </div>
+      `).join('')
+    }
+
+    async function loadClients() {
+      const { data } = await supabase.from('profiles').select('full_name, email, created_at').eq('role','client')
+      const list = document.getElementById('clients-list')
+      if (!data || !data.length) { list.innerHTML = '<p style="color:#888;text-align:center;padding:40px 0;">Brak klientów</p>'; return }
+      list.innerHTML = data.map(c => `
+        <div class="card">
+          <strong>${c.full_name || 'Bez imienia'}</strong>
+          <p style="color:#888;font-size:13px;margin-top:4px;">${c.email}</p>
         </div>
       `).join('')
     }
@@ -147,13 +254,47 @@
     }
     async function reject(id) {
       await supabase.from('trainings').update({ status: 'cancelled' }).eq('id', id)
-      alert('Rezerwacja odrzucona.')
       loadPending()
+    }
+
+    async function addUser() {
+      const fullName = document.getElementById('new-fullname').value.trim()
+      const email = document.getElementById('new-email').value.trim()
+      const password = document.getElementById('new-password').value
+      const role = document.getElementById('new-role').value
+      const msg = document.getElementById('add-user-msg')
+      msg.textContent = ''
+
+      if (!fullName || !email || !password) { msg.textContent = 'Wypełnij wszystkie pola'; return }
+
+      const { error } = await supabase.auth.signUp({
+        email, password,
+        options: { data: { full_name: fullName } }
+      })
+      if (error) { msg.textContent = 'Błąd: ' + error.message; return }
+
+      setTimeout(async () => {
+        await supabase.from('profiles').update({ role, full_name: fullName }).eq('email', email)
+        msg.style.color = '#4ade80'
+        msg.textContent = 'Użytkownik dodany!'
+        document.getElementById('new-fullname').value = ''
+        document.getElementById('new-email').value = ''
+        document.getElementById('new-password').value = ''
+      }, 1000)
     }
 
     async function logout() {
       await supabase.auth.signOut()
       window.location.href = 'index.html'
+    }
+
+    async function init() {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { window.location.href = 'index.html'; return }
+      const { data: profile } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).single()
+      if (profile?.role !== 'admin') { window.location.href = 'index.html'; return }
+      document.getElementById('admin-name').textContent = profile.full_name || user.email
+      renderCalendar()
     }
 
     init()
