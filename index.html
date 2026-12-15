@@ -2,123 +2,57 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SOK Treningi – Logowanie</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            sok: { bg: '#0a0a0a', card: '#161616', border: '#2e2e2e', accent: '#f43f5e', muted: '#9ca3af' }
-          }
-        }
-      }
-    }
-  </script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { background:#0a0a0a; color:#fff; font-family:system-ui; display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; }
+    .box { width:100%; max-width:360px; padding:24px; }
+    input { width:100%; padding:14px; margin:8px 0; border:none; border-radius:10px; background:#222; color:#fff; font-size:16px; }
+    button { width:100%; padding:14px; margin-top:12px; border:none; border-radius:10px; background:#e11d48; color:#fff; font-size:16px; font-weight:600; cursor:pointer; }
+    #msg { margin-top:16px; text-align:center; font-size:14px; min-height:20px; }
+  </style>
 </head>
-<body class="text-white font-sans antialiased min-h-screen">
-
-  <div class="min-h-screen flex flex-col items-center justify-center px-6">
-    <div class="w-full max-w-sm">
-      <div class="text-center mb-10">
-        <div class="w-20 h-20 bg-sok-accent rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-rose-900/40">
-          <i class="fa-solid fa-hand-fist text-3xl"></i>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight">SOK Treningi</h1>
-        <p class="text-sok-muted text-sm mt-1">Sporty walki • Twoje treningi</p>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="text-xs text-sok-muted mb-1 block">Email</label>
-          <input id="login-email" type="email" placeholder="email@example.com" autocomplete="email"
-            class="w-full bg-sok-card border border-sok-border rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:border-sok-accent transition" />
-        </div>
-        <div>
-          <label class="text-xs text-sok-muted mb-1 block">Hasło</label>
-          <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password"
-            class="w-full bg-sok-card border border-sok-border rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:border-sok-accent transition" />
-        </div>
-        <button id="login-btn" class="w-full bg-sok-accent hover:bg-rose-600 active:scale-[0.98] transition rounded-xl py-3.5 font-semibold text-sm mt-2">
-          Zaloguj się
-        </button>
-        <p id="login-msg" class="text-sm text-center mt-3 min-h-[40px] text-red-400"></p>
-      </div>
-    </div>
+<body>
+  <div class="box">
+    <h2 style="text-align:center;margin-bottom:24px;">SOK Treningi</h2>
+    <input id="email" type="email" placeholder="Email" />
+    <input id="password" type="password" placeholder="Hasło" />
+    <button onclick="login()">Zaloguj się</button>
+    <div id="msg"></div>
   </div>
 
   <script>
-    const SUPABASE_URL = 'https://zqyqvxonrlccfufqcugt.supabase.co'
-    const SUPABASE_KEY = 'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
+    const supabase = window.supabase.createClient(
+      'https://zqyqvxonrlccfufqcugt.supabase.co',
+      'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
+    )
 
-    let supabase
-    try {
-      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
-    } catch (e) {
-      document.getElementById('login-msg').textContent = 'Błąd inicjalizacji Supabase: ' + e.message
-    }
-
-    document.getElementById('login-btn').addEventListener('click', async function() {
-      const msg = document.getElementById('login-msg')
-      const email = document.getElementById('login-email').value.trim()
-      const password = document.getElementById('login-pass').value
-
-      msg.style.color = '#f87171'
-      msg.textContent = 'Kliknięto przycisk...'
-
-      if (!email || !password) {
-        msg.textContent = 'Podaj email i hasło'
-        return
-      }
-
-      if (!supabase) {
-        msg.textContent = 'Supabase nie jest zainicjalizowany'
-        return
-      }
-
+    async function login() {
+      const email = document.getElementById('email').value.trim()
+      const password = document.getElementById('password').value
+      const msg = document.getElementById('msg')
       msg.textContent = 'Logowanie...'
 
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-
-        if (error) {
-          msg.textContent = 'Błąd logowania: ' + error.message
-          return
-        }
-
-        msg.textContent = 'Zalogowano! Sprawdzam profil...'
-
-        const { data: profile, error: profError } = await supabase
-          .from('profiles')
-          .select('role, full_name, email')
-          .eq('id', data.user.id)
-          .single()
-
-        if (profError || !profile) {
-          msg.textContent = 'Błąd profilu: ' + (profError?.message || 'brak profilu')
-          return
-        }
-
-        msg.style.color = '#4ade80'
-        msg.textContent = 'Rola: ' + profile.role + ' → przekierowuję...'
-
-        setTimeout(() => {
-          if (profile.role === 'admin') {
-            window.location.href = 'admin.html'
-          } else {
-            window.location.href = 'client.html'
-          }
-        }, 1000)
-
-      } catch (err) {
-        msg.textContent = 'Wyjątek: ' + (err.message || err)
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) {
+        msg.textContent = 'Błąd: ' + error.message
+        return
       }
-    })
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', data.user.id)
+        .single()
+
+      if (profile?.role === 'admin') {
+        msg.textContent = 'Zalogowano jako admin!'
+        // później tu będzie przekierowanie
+      } else {
+        msg.textContent = 'Zalogowano (rola: ' + (profile?.role || 'brak') + ')'
+      }
+    }
   </script>
 </body>
 </html>
