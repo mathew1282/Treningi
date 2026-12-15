@@ -254,6 +254,30 @@ async function savePayment() {
   openClient(currentClientId)
 }
 
+async function undoLastPayment() {
+  if (!currentClientId) return
+  if (!confirm('Cofnąć ostatnią płatność (oznaczyć ostatnie opłacone treningi jako nieopłacone)?')) return
+
+  const { data: paid } = await supabase
+    .from('training_participants')
+    .select('id')
+    .eq('client_id', currentClientId)
+    .eq('paid', true)
+    .order('id', { ascending: false })
+    .limit(5)
+
+  if (!paid || !paid.length) {
+    alert('Brak opłaconych treningów do cofnięcia')
+    return
+  }
+
+  for (const t of paid) {
+    await supabase.from('training_participants').update({ paid: false }).eq('id', t.id)
+  }
+
+  openClient(currentClientId)
+}
+
 async function logout() {
   await supabase.auth.signOut()
   window.location.href = 'index.html'
