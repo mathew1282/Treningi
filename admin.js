@@ -6,6 +6,7 @@ let currentClientId = null
 let trainingType = 'indywidualny'
 let clientsCache = []
 let selectedClients = new Set()
+let deleteMode = false
 
 function showView(id, el) {
   document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
@@ -81,13 +82,16 @@ async function openClient(id) {
 
   const tList = document.getElementById('client-trainings')
   if (!trainings?.length) tList.innerHTML = '<p class="muted">Brak treningów</p>'
-  else tList.innerHTML = trainings.map(t => `
-    <div class="training-card" style="cursor:default;">
+  else tList.innerHTML = trainings.map(t => {
+    const d = new Date(t.trainings.training_date)
+    const time = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
+    const date = d.toLocaleDateString('pl-PL')
+    return `<div class="training-card" style="cursor:default;">
       <span class="${t.paid ? 'paid' : 'unpaid'}">
-        ${new Date(t.trainings.training_date).toLocaleString('pl-PL')} – ${t.amount} zł – ${t.paid ? 'Opłacony' : 'Do zapłaty'}
+        ${date} ${time} – ${t.paid ? 'Opłacony' : 'Do zapłaty'}
       </span>
-    </div>
-  `).join('')
+    </div>`
+  }).join('')
 }
 
 function setType(type) {
@@ -130,7 +134,9 @@ async function openAddTraining() {
   const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
   clientsCache = data || []
   selectedClients.clear()
-  document.getElementById('training-date').value = new Date().toISOString().slice(0,16)
+  const now = new Date()
+  now.setMinutes(Math.ceil(now.getMinutes() / 5) * 5)
+  document.getElementById('training-date').value = now.toISOString().slice(0,16)
   setType('indywidualny')
   openModal('modal-training')
 }
@@ -174,15 +180,31 @@ async function saveTraining() {
   loadTrainings()
 }
 
+function toggleDeleteMode() {
+  deleteMode = !deleteMode
+  loadTrainings()
+}
+
+async function deleteTraining(id) {
+  if (!confirm('Usunąć ten trening?')) return
+  await supabase.from('trainings').delete().eq('id', id)
+  loadTrainings()
+}
+
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
   const { data } = await supabase.from('trainings').select('*, training_participants(client_id, amount, paid, profiles(full_name))').order('training_date',{ascending:false})
   if (!data?.length) { list.innerHTML = '<p class="muted">Brak treningów</p>'; return }
   list.innerHTML = data.map(t => {
     const names = t.training_participants.map(p => p.profiles?.full_name).join(', ')
-    return `<div class="training-card" style="cursor:default;">
-      <strong>${new Date(t.training_date).toLocaleString('pl-PL')}</strong> – ${t.type}<br>
-      <span class="muted">${names} (${t.total_price} zł)</span>
+    const d = new Date(t.training_date)
+    const time = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
+    return `<div class="training-card" style="cursor:default;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <strong>${d.toLocaleDateString('pl-PL')} ${time}</strong> – ${t.type}<br>
+        <span class="muted">${names}</span>
+      </div>
+      ${deleteMode ? `<button class="btn btn-secondary" style="padding:6px 10px;background:#ef4444;" onclick="deleteTraining('${t.id}')">×</button>` : ''}
     </div>`
   }).join('')
 }
