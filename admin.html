@@ -55,6 +55,7 @@
     <div id="detail-stats"></div>
     <button class="btn btn-primary" style="margin-top:12px;" onclick="openBuyPackage()">Wykup karnet</button>
     <button class="btn btn-secondary" style="margin-top:8px;" onclick="openEditClient()">Edytuj klienta</button>
+    <button class="btn btn-primary" style="margin-top:8px;background:#22c55e;" onclick="openPayDebt()">Zapłać zaległość</button>
     <div id="client-trainings" style="margin-top:20px;"></div>
   </div>
 
@@ -73,8 +74,8 @@
         <button id="btn-ind" class="btn btn-primary" style="flex:1;" onclick="setType('indywidualny')">Indywidualny</button>
         <button id="btn-group" class="btn btn-secondary" style="flex:1;" onclick="setType('grupa')">Grupa</button>
       </div>
-      <div id="clients-checkboxes" style="max-height:200px;overflow:auto;margin-bottom:12px;"></div>
-      <input id="training-price" type="number" placeholder="Cena całego treningu (zł)" />
+      <div id="clients-tiles" style="display:flex;flex-wrap:wrap;gap:8px;max-height:220px;overflow:auto;margin-bottom:12px;"></div>
+      <input id="training-price" type="number" placeholder="Cena całego treningu (zł)" style="display:none;" />
       <input id="training-date" type="datetime-local" />
       <button class="btn btn-primary" onclick="saveTraining()">Zapisz trening</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-training')">Anuluj</button>
@@ -98,6 +99,16 @@
       <input id="edit-price" type="number" placeholder="Cena za trening (zł)" />
       <button class="btn btn-primary" onclick="saveEditClient()">Zapisz</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-edit')">Anuluj</button>
+    </div>
+  </div>
+
+  <div id="modal-pay" class="modal">
+    <div class="modal-box">
+      <h3>Zapłać zaległość</h3>
+      <p id="pay-info" class="muted" style="margin-bottom:10px;"></p>
+      <input id="pay-amount" type="number" placeholder="Kwota zapłacona (zł)" />
+      <button class="btn btn-primary" onclick="savePayment()">Zapisz płatność</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-pay')">Anuluj</button>
     </div>
   </div>
 
