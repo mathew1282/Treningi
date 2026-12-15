@@ -4,6 +4,7 @@ const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
 
 let currentClientId = null
 let trainingType = 'indywidualny'
+let clientsCache = []
 
 function showView(id, el) {
   document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
@@ -47,6 +48,7 @@ async function loadClients() {
   const list = document.getElementById('clients-list')
   list.innerHTML = '<p class="muted">Ładowanie...</p>'
   const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
+  clientsCache = data || []
   if (!data?.length) { list.innerHTML = '<p class="muted">Brak klientów</p>'; return }
   list.innerHTML = data.map(c => `
     <div class="client-card" onclick="openClient('${c.id}')">
@@ -93,20 +95,45 @@ function setType(type) {
   trainingType = type
   document.getElementById('btn-ind').className = type==='indywidualny' ? 'btn btn-primary' : 'btn btn-secondary'
   document.getElementById('btn-group').className = type==='grupa' ? 'btn btn-primary' : 'btn btn-secondary'
+  updatePriceField()
+}
+
+function updatePriceField() {
+  const priceInput = document.getElementById('training-price')
+  if (trainingType === 'grupa') {
+    priceInput.value = 130
+    priceInput.placeholder = 'Cena grupowa (domyślnie 130 zł)'
+  } else {
+    priceInput.value = ''
+    priceInput.placeholder = 'Cena zostanie pobrana z klienta'
+  }
 }
 
 async function openAddTraining() {
-  const { data } = await supabase.from('profiles').select('id, full_name').eq('role','client')
+  const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
+  clientsCache = data || []
   const box = document.getElementById('clients-checkboxes')
   box.innerHTML = (data||[]).map(c => `
     <label class="checkbox-item">
-      <input type="checkbox" value="${c.id}" class="client-cb"> ${c.full_name}
+      <input type="checkbox" value="${c.id}" class="client-cb" onchange="onClientSelect()"> ${c.full_name}
     </label>
   `).join('')
   document.getElementById('training-date').value = new Date().toISOString().slice(0,16)
-  document.getElementById('training-price').value = ''
   setType('indywidualny')
   openModal('modal-training')
+}
+
+function onClientSelect() {
+  if (trainingType !== 'indywidualny') return
+  const selected = [...document.querySelectorAll('.client-cb:checked')]
+  if (selected.length === 1) {
+    const client = clientsCache.find(c => c.id === selected[0].value)
+    if (client) {
+      document.getElementById('training-price').value = client.price_per_training || 0
+    }
+  } else {
+    document.getElementById('training-price').value = ''
+  }
 }
 
 async function saveTraining() {
@@ -217,6 +244,7 @@ async function init() {
   const { data: p } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).single()
   if (p?.role !== 'admin') { window.location.href = 'index.html'; return }
   document.getElementById('admin-name').textContent = p.full_name || user.email
+  loadTrainings()
 }
 
 init()
