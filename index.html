@@ -47,10 +47,13 @@
         .single()
 
       if (profile?.role === 'admin') {
-        msg.textContent = 'Zalogowano jako admin!'
-        // później tu będzie przekierowanie
+        msg.textContent = 'Zalogowano jako admin...'
+        window.location.href = 'admin.html'
+      } else if (profile?.role === 'client') {
+        msg.textContent = 'Zalogowano jako klient...'
+        window.location.href = 'client.html'
       } else {
-        msg.textContent = 'Zalogowano (rola: ' + (profile?.role || 'brak') + ')'
+        msg.textContent = 'Brak roli lub profilu'
       }
     }
   </script>
