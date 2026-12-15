@@ -3,13 +3,13 @@ const SUPABASE_KEY = 'sb_publishable_u6Qr290l2D-1Mv_ZQSXnCg_uoFM3sRl'
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
 
 let currentClientId = null
+let trainingType = 'indywidualny'
 
 function showView(id, el) {
   document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
   document.getElementById(id).classList.add('active')
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'))
   if (el) el.classList.add('active')
-
   if (id === 'view-klienci') loadClients()
   if (id === 'view-treningi') loadTrainings()
 }
@@ -21,14 +21,13 @@ async function addClient() {
   const name = document.getElementById('client-name').value.trim()
   const price = parseFloat(document.getElementById('client-price').value) || 0
   const msg = document.getElementById('add-client-msg')
-  if (!name) { msg.textContent = 'Podaj imię i nazwisko'; return }
+  if (!name) { msg.textContent = 'Podaj imię'; return }
 
-  // Tworzymy użytkownika z losowym emailem (albo możesz dodać pole email)
-  const email = name.toLowerCase().replace(/\s+/g, '.') + '@sok.local'
-  const password = Math.random().toString(36).slice(-8)
+  const fakeEmail = name.toLowerCase().replace(/\s+/g,'.') + '@sok.local'
+  const password = Math.random().toString(36).slice(-10)
 
-  const { data, error } = await supabase.auth.signUp({
-    email,
+  const { error } = await supabase.auth.signUp({
+    email: fakeEmail,
     password,
     options: { data: { full_name: name } }
   })
@@ -39,9 +38,9 @@ async function addClient() {
       role: 'client',
       full_name: name,
       price_per_training: price
-    }).eq('email', email)
+    }).eq('email', fakeEmail)
     msg.style.color = '#4ade80'
-    msg.textContent = 'Klient dodany!'
+    msg.textContent = 'Dodano!'
     document.getElementById('client-name').value = ''
     document.getElementById('client-price').value = ''
   }, 600)
@@ -50,101 +49,117 @@ async function addClient() {
 async function loadClients() {
   const list = document.getElementById('clients-list')
   list.innerHTML = '<p class="muted">Ładowanie...</p>'
-  const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role', 'client')
-  if (!data || !data.length) {
-    list.innerHTML = '<p class="muted">Brak klientów</p>'
-    return
-  }
+  const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
+  if (!data?.length) { list.innerHTML = '<p class="muted">Brak klientów</p>'; return }
   list.innerHTML = data.map(c => `
     <div class="client-card" onclick="openClient('${c.id}')">
       <strong>${c.full_name}</strong>
-      <p class="muted" style="margin-top:4px;">${c.price_per_training || 0} zł / trening</p>
+      <p class="muted" style="margin-top:4px;">${c.price_per_training||0} zł / trening</p>
     </div>
   `).join('')
 }
 
 async function openClient(id) {
   currentClientId = id
-  showView('view-klient-szczegoly')
-  const { data: client } = await supabase.from('profiles').select('*').eq('id', id).single()
-  document.getElementById('detail-name').textContent = client.full_name
-  document.getElementById('detail-price').textContent = (client.price_per_training || 0) + ' zł / trening'
+  showView('view-klient')
+  const { data: c } = await supabase.from('profiles').select('*').eq('id',id).single()
+  document.getElementById('detail-name').textContent = c.full_name
+  document.getElementById('detail-price').textContent = (c.price_per_training||0) + ' zł / trening'
 
-  // Karnet
-  const { data: pkg } = await supabase.from('packages').select('*').eq('client_id', id).order('created_at', { ascending: false }).limit(1).single()
-  const pkgDiv = document.getElementById('detail-package')
+  const { data: trainings } = await supabase.from('training_participants').select('*, trainings(training_date)').eq('client_id',id)
+  const total = trainings?.length || 0
+  const unpaid = (trainings||[]).filter(t => !t.paid)
+  const toPay = unpaid.reduce((s,t) => s + (t.amount||0), 0)
+
+  const { data: pkg } = await supabase.from('packages').select('*').eq('client_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle()
+
+  let stats = `<p>Wszystkie treningi: <strong>${total}</strong></p>`
   if (pkg && pkg.entries_left > 0) {
-    pkgDiv.innerHTML = `<p style="color:#4ade80;margin:8px 0;">Karnet: ${pkg.entries_left} / ${pkg.entries_total} wejść</p>`
+    stats += `<p style="color:#4ade80;margin-top:6px;">Karnet: ${pkg.entries_left} / ${pkg.entries_total}</p>`
+  } else if (toPay > 0) {
+    stats += `<p style="color:#f87171;margin-top:6px;">Do zapłaty: ${toPay.toFixed(2)} zł</p>`
   } else {
-    pkgDiv.innerHTML = `<p class="muted" style="margin:8px 0;">Brak aktywnego karnetu</p>`
+    stats += `<p style="color:#4ade80;margin-top:6px;">Rozliczony</p>`
   }
+  document.getElementById('detail-stats').innerHTML = stats
 
-  // Bilans
-  const { data: trainings } = await supabase.from('trainings').select('*').eq('client_id', id)
-  const unpaid = (trainings || []).filter(t => !t.paid)
-  const toPay = unpaid.length * (client.price_per_training || 0)
-  document.getElementById('detail-balance').innerHTML = toPay > 0
-    ? `<p style="color:#f87171;margin:8px 0;">Do zapłaty: ${toPay} zł (${unpaid.length} treningów)</p>`
-    : `<p style="color:#4ade80;margin:8px 0;">Rozliczony</p>`
-
-  // Lista treningów
   const tList = document.getElementById('client-trainings')
-  if (!trainings || !trainings.length) {
-    tList.innerHTML = '<p class="muted">Brak treningów</p>'
-  } else {
-    tList.innerHTML = trainings.map(t => `
-      <div style="background:#111;padding:10px;border-radius:8px;margin-bottom:6px;font-size:14px;">
-        ${new Date(t.training_date).toLocaleString('pl-PL')} – ${t.paid ? 'Opłacony' : 'Do zapłaty'}
-      </div>
-    `).join('')
-  }
+  if (!trainings?.length) tList.innerHTML = '<p class="muted">Brak treningów</p>'
+  else tList.innerHTML = trainings.map(t => `
+    <div class="training-card" style="cursor:default;">
+      ${new Date(t.trainings.training_date).toLocaleString('pl-PL')} – ${t.amount} zł – ${t.paid ? 'Opłacony' : 'Do zapłaty'}
+    </div>
+  `).join('')
+}
+
+function setType(type) {
+  trainingType = type
+  document.getElementById('btn-ind').className = type==='indywidualny' ? 'btn btn-primary' : 'btn btn-secondary'
+  document.getElementById('btn-group').className = type==='grupa' ? 'btn btn-primary' : 'btn btn-secondary'
 }
 
 async function openAddTraining() {
-  const { data } = await supabase.from('profiles').select('id, full_name').eq('role', 'client')
-  const sel = document.getElementById('training-client')
-  sel.innerHTML = (data || []).map(c => `<option value="${c.id}">${c.full_name}</option>`).join('')
-  document.getElementById('training-date').value = new Date().toISOString().slice(0, 16)
+  const { data } = await supabase.from('profiles').select('id, full_name').eq('role','client')
+  const box = document.getElementById('clients-checkboxes')
+  box.innerHTML = (data||[]).map(c => `
+    <label class="checkbox-item">
+      <input type="checkbox" value="${c.id}" class="client-cb"> ${c.full_name}
+    </label>
+  `).join('')
+  document.getElementById('training-date').value = new Date().toISOString().slice(0,16)
+  document.getElementById('training-price').value = ''
+  setType('indywidualny')
   openModal('modal-training')
 }
 
 async function saveTraining() {
-  const clientId = document.getElementById('training-client').value
+  const price = parseFloat(document.getElementById('training-price').value) || 0
   const date = document.getElementById('training-date').value
-  if (!clientId || !date) return
+  const selected = [...document.querySelectorAll('.client-cb:checked')].map(cb => cb.value)
+  if (!selected.length || !date) { alert('Wybierz osoby i datę'); return }
 
-  const { data: client } = await supabase.from('profiles').select('price_per_training').eq('id', clientId).single()
-  const { data: pkg } = await supabase.from('packages').select('*').eq('client_id', clientId).order('created_at', { ascending: false }).limit(1).single()
-
-  let paid = false
-  if (pkg && pkg.entries_left > 0) {
-    await supabase.from('packages').update({ entries_left: pkg.entries_left - 1 }).eq('id', pkg.id)
-    paid = true
+  if (trainingType === 'indywidualny' && selected.length > 1) {
+    alert('Dla indywidualnego wybierz tylko jedną osobę')
+    return
   }
 
-  await supabase.from('trainings').insert({
-    client_id: clientId,
+  const amountPerPerson = price / selected.length
+
+  const { data: tr } = await supabase.from('trainings').insert({
     training_date: date,
-    price: client.price_per_training || 0,
-    paid
-  })
+    type: trainingType,
+    total_price: price
+  }).select().single()
+
+  for (const cid of selected) {
+    const { data: pkg } = await supabase.from('packages').select('*').eq('client_id',cid).order('created_at',{ascending:false}).limit(1).maybeSingle()
+    let paid = false
+    if (pkg && pkg.entries_left > 0) {
+      await supabase.from('packages').update({ entries_left: pkg.entries_left - 1 }).eq('id', pkg.id)
+      paid = true
+    }
+    await supabase.from('training_participants').insert({
+      training_id: tr.id,
+      client_id: cid,
+      amount: amountPerPerson,
+      paid
+    })
+  }
   closeModal('modal-training')
   loadTrainings()
 }
 
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
-  const { data } = await supabase.from('trainings').select('*, profiles(full_name)').order('training_date', { ascending: false })
-  if (!data || !data.length) {
-    list.innerHTML = '<p class="muted">Brak treningów</p>'
-    return
-  }
-  list.innerHTML = data.map(t => `
-    <div style="background:#161616;border:1px solid #2a2a2a;border-radius:12px;padding:12px;margin-bottom:8px;">
-      <strong>${t.profiles?.full_name || 'Klient'}</strong>
-      <p class="muted" style="margin-top:4px;">${new Date(t.training_date).toLocaleString('pl-PL')}</p>
-    </div>
-  `).join('')
+  const { data } = await supabase.from('trainings').select('*, training_participants(client_id, amount, paid, profiles(full_name))').order('training_date',{ascending:false})
+  if (!data?.length) { list.innerHTML = '<p class="muted">Brak treningów</p>'; return }
+  list.innerHTML = data.map(t => {
+    const names = t.training_participants.map(p => p.profiles?.full_name).join(', ')
+    return `<div class="training-card" style="cursor:default;">
+      <strong>${new Date(t.training_date).toLocaleString('pl-PL')}</strong> – ${t.type}<br>
+      <span class="muted">${names} (${t.total_price} zł)</span>
+    </div>`
+  }).join('')
 }
 
 function openBuyPackage() {
@@ -175,9 +190,9 @@ async function logout() {
 async function init() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) { window.location.href = 'index.html'; return }
-  const { data: profile } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).single()
-  if (!profile || profile.role !== 'admin') { window.location.href = 'index.html'; return }
-  document.getElementById('admin-name').textContent = profile.full_name || user.email
+  const { data: p } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).single()
+  if (p?.role !== 'admin') { window.location.href = 'index.html'; return }
+  document.getElementById('admin-name').textContent = p.full_name || user.email
 }
 
 init()
