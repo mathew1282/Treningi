@@ -5,6 +5,7 @@ const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
 let currentClientId = null
 let trainingType = 'indywidualny'
 let clientsCache = []
+let selectedClients = new Set()
 
 function showView(id, el) {
   document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
@@ -32,11 +33,7 @@ async function addClient() {
     price_per_training: price
   })
 
-  if (error) {
-    msg.textContent = 'Błąd: ' + error.message
-    return
-  }
-
+  if (error) { msg.textContent = 'Błąd: ' + error.message; return }
   msg.style.color = '#4ade80'
   msg.textContent = 'Dodano!'
   document.getElementById('client-name').value = ''
@@ -86,7 +83,9 @@ async function openClient(id) {
   if (!trainings?.length) tList.innerHTML = '<p class="muted">Brak treningów</p>'
   else tList.innerHTML = trainings.map(t => `
     <div class="training-card" style="cursor:default;">
-      ${new Date(t.trainings.training_date).toLocaleString('pl-PL')} – ${t.amount} zł – ${t.paid ? 'Opłacony' : 'Do zapłaty'}
+      <span class="${t.paid ? 'paid' : 'unpaid'}">
+        ${new Date(t.trainings.training_date).toLocaleString('pl-PL')} – ${t.amount} zł – ${t.paid ? 'Opłacony' : 'Do zapłaty'}
+      </span>
     </div>
   `).join('')
 }
@@ -95,56 +94,58 @@ function setType(type) {
   trainingType = type
   document.getElementById('btn-ind').className = type==='indywidualny' ? 'btn btn-primary' : 'btn btn-secondary'
   document.getElementById('btn-group').className = type==='grupa' ? 'btn btn-primary' : 'btn btn-secondary'
-  updatePriceField()
+  const priceInput = document.getElementById('training-price')
+  if (type === 'grupa') {
+    priceInput.style.display = 'block'
+    priceInput.value = 130
+  } else {
+    priceInput.style.display = 'none'
+    priceInput.value = ''
+  }
+  selectedClients.clear()
+  renderClientTiles()
 }
 
-function updatePriceField() {
-  const priceInput = document.getElementById('training-price')
-  if (trainingType === 'grupa') {
-    priceInput.value = 130
-    priceInput.placeholder = 'Cena grupowa (domyślnie 130 zł)'
+function renderClientTiles() {
+  const box = document.getElementById('clients-tiles')
+  box.innerHTML = clientsCache.map(c => `
+    <div class="client-tile ${selectedClients.has(c.id)?'selected':''}" onclick="toggleClient('${c.id}')">
+      ${c.full_name}
+    </div>
+  `).join('')
+}
+
+function toggleClient(id) {
+  if (trainingType === 'indywidualny') {
+    selectedClients.clear()
+    selectedClients.add(id)
   } else {
-    priceInput.value = ''
-    priceInput.placeholder = 'Cena zostanie pobrana z klienta'
+    if (selectedClients.has(id)) selectedClients.delete(id)
+    else selectedClients.add(id)
   }
+  renderClientTiles()
 }
 
 async function openAddTraining() {
   const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
   clientsCache = data || []
-  const box = document.getElementById('clients-checkboxes')
-  box.innerHTML = (data||[]).map(c => `
-    <label class="checkbox-item">
-      <input type="checkbox" value="${c.id}" class="client-cb" onchange="onClientSelect()"> ${c.full_name}
-    </label>
-  `).join('')
+  selectedClients.clear()
   document.getElementById('training-date').value = new Date().toISOString().slice(0,16)
   setType('indywidualny')
   openModal('modal-training')
 }
 
-function onClientSelect() {
-  if (trainingType !== 'indywidualny') return
-  const selected = [...document.querySelectorAll('.client-cb:checked')]
-  if (selected.length === 1) {
-    const client = clientsCache.find(c => c.id === selected[0].value)
-    if (client) {
-      document.getElementById('training-price').value = client.price_per_training || 0
-    }
-  } else {
-    document.getElementById('training-price').value = ''
-  }
-}
-
 async function saveTraining() {
-  const price = parseFloat(document.getElementById('training-price').value) || 0
   const date = document.getElementById('training-date').value
-  const selected = [...document.querySelectorAll('.client-cb:checked')].map(cb => cb.value)
+  const selected = [...selectedClients]
   if (!selected.length || !date) { alert('Wybierz osoby i datę'); return }
 
-  if (trainingType === 'indywidualny' && selected.length > 1) {
-    alert('Dla indywidualnego wybierz tylko jedną osobę')
-    return
+  let price = 0
+  if (trainingType === 'grupa') {
+    price = parseFloat(document.getElementById('training-price').value) || 130
+  } else {
+    const client = clientsCache.find(c => c.id === selected[0])
+    price = client?.price_per_training || 0
   }
 
   const amountPerPerson = price / selected.length
@@ -219,17 +220,37 @@ async function saveEditClient() {
   const name = document.getElementById('edit-name').value.trim()
   const price = parseFloat(document.getElementById('edit-price').value) || 0
   if (!name || !currentClientId) return
-
   const { error } = await supabase.from('profiles').update({
     full_name: name,
     price_per_training: price
   }).eq('id', currentClientId)
-
-  if (error) {
-    alert('Błąd: ' + error.message)
-    return
-  }
+  if (error) { alert('Błąd: ' + error.message); return }
   closeModal('modal-edit')
+  openClient(currentClientId)
+}
+
+async function openPayDebt() {
+  const { data: trainings } = await supabase.from('training_participants').select('amount').eq('client_id', currentClientId).eq('paid', false)
+  const toPay = (trainings||[]).reduce((s,t) => s + (t.amount||0), 0)
+  document.getElementById('pay-info').textContent = `Do zapłaty: ${toPay.toFixed(2)} zł`
+  document.getElementById('pay-amount').value = toPay || ''
+  openModal('modal-pay')
+}
+
+async function savePayment() {
+  const amount = parseFloat(document.getElementById('pay-amount').value) || 0
+  if (!amount || !currentClientId) return
+
+  const { data: unpaid } = await supabase.from('training_participants').select('id, amount').eq('client_id', currentClientId).eq('paid', false).order('id')
+  let remaining = amount
+  for (const t of unpaid || []) {
+    if (remaining <= 0) break
+    if (remaining >= t.amount) {
+      await supabase.from('training_participants').update({ paid: true }).eq('id', t.id)
+      remaining -= t.amount
+    }
+  }
+  closeModal('modal-pay')
   openClient(currentClientId)
 }
 
