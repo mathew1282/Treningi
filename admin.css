@@ -18,4 +18,7 @@ input, select { width: 100%; padding: 12px; margin-bottom: 10px; border: none; b
 .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; align-items: center; justify-content: center; }
 .modal.open { display: flex; }
 .modal-box { background: #161616; padding: 20px; border-radius: 16px; width: 90%; max-width: 380px; max-height: 90vh; overflow: auto; }
-.checkbox-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.client-tile { background: #222; border: 2px solid #333; border-radius: 12px; padding: 12px 10px; text-align: center; font-size: 13px; cursor: pointer; min-width: 90px; }
+.client-tile.selected { border-color: #facc15; background: #333; }
+.paid { color: #4ade80; }
+.unpaid { color: #f87171; }
