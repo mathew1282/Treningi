@@ -25,7 +25,10 @@
 
   <div id="view-treningi" class="view-section active">
     <h2>Treningi</h2>
-    <button class="btn btn-primary" onclick="openAddTraining()">+ Dodaj trening</button>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary" onclick="openAddTraining()">+ Dodaj trening</button>
+      <button class="btn btn-secondary" onclick="toggleDeleteMode()">Usuń</button>
+    </div>
     <div id="trainings-list" style="margin-top:16px;"></div>
   </div>
 
@@ -77,7 +80,7 @@
       </div>
       <div id="clients-tiles" style="display:flex;flex-wrap:wrap;gap:8px;max-height:220px;overflow:auto;margin-bottom:12px;"></div>
       <input id="training-price" type="number" placeholder="Cena całego treningu (zł)" style="display:none;" />
-      <input id="training-date" type="datetime-local" />
+      <input id="training-date" type="datetime-local" step="300" />
       <button class="btn btn-primary" onclick="saveTraining()">Zapisz trening</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-training')">Anuluj</button>
     </div>
