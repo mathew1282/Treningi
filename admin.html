@@ -13,7 +13,7 @@
     <button class="btn btn-logout" onclick="logout()">Wyloguj</button>
   </div>
 
-  <div id="view-kalendarz" class="view-section active">
+  <div id="view-kalendarz" class="view-section">
     <h2>Kalendarz</h2>
     <p class="muted">Wkrótce</p>
   </div>
@@ -23,7 +23,7 @@
     <p class="muted">Wkrótce</p>
   </div>
 
-  <div id="view-treningi" class="view-section">
+  <div id="view-treningi" class="view-section active">
     <h2>Treningi</h2>
     <button class="btn btn-primary" onclick="openAddTraining()">+ Dodaj trening</button>
     <div id="trainings-list" style="margin-top:16px;"></div>
@@ -59,9 +59,9 @@
   </div>
 
   <div class="bottom-nav">
-    <a class="nav-item active" onclick="showView('view-kalendarz', this)">Kalendarz</a>
+    <a class="nav-item" onclick="showView('view-kalendarz', this)">Kalendarz</a>
     <a class="nav-item" onclick="showView('view-rezerwacje', this)">Rezerwacje</a>
-    <a class="nav-item" onclick="showView('view-treningi', this)">Treningi</a>
+    <a class="nav-item active" onclick="showView('view-treningi', this)">Treningi</a>
     <a class="nav-item" onclick="showView('view-klienci', this)">Klienci</a>
     <a class="nav-item" onclick="showView('view-wiecej', this)">Więcej</a>
   </div>
