@@ -23,27 +23,24 @@ async function addClient() {
   const msg = document.getElementById('add-client-msg')
   if (!name) { msg.textContent = 'Podaj imię'; return }
 
-  const fakeEmail = name.toLowerCase().replace(/\s+/g,'.') + '@sok.local'
-  const password = Math.random().toString(36).slice(-10)
-
-  const { error } = await supabase.auth.signUp({
-    email: fakeEmail,
-    password,
-    options: { data: { full_name: name } }
+  const { error } = await supabase.from('profiles').insert({
+    id: crypto.randomUUID(),
+    email: null,
+    full_name: name,
+    role: 'client',
+    price_per_training: price
   })
-  if (error) { msg.textContent = error.message; return }
 
-  setTimeout(async () => {
-    await supabase.from('profiles').update({
-      role: 'client',
-      full_name: name,
-      price_per_training: price
-    }).eq('email', fakeEmail)
-    msg.style.color = '#4ade80'
-    msg.textContent = 'Dodano!'
-    document.getElementById('client-name').value = ''
-    document.getElementById('client-price').value = ''
-  }, 600)
+  if (error) {
+    msg.textContent = 'Błąd: ' + error.message
+    return
+  }
+
+  msg.style.color = '#4ade80'
+  msg.textContent = 'Dodano!'
+  document.getElementById('client-name').value = ''
+  document.getElementById('client-price').value = ''
+  setTimeout(() => showView('view-klienci'), 800)
 }
 
 async function loadClients() {
@@ -179,6 +176,33 @@ async function savePackage() {
     price
   })
   closeModal('modal-package')
+  openClient(currentClientId)
+}
+
+function openEditClient() {
+  const name = document.getElementById('detail-name').textContent
+  const priceText = document.getElementById('detail-price').textContent
+  const price = parseFloat(priceText) || 0
+  document.getElementById('edit-name').value = name
+  document.getElementById('edit-price').value = price
+  openModal('modal-edit')
+}
+
+async function saveEditClient() {
+  const name = document.getElementById('edit-name').value.trim()
+  const price = parseFloat(document.getElementById('edit-price').value) || 0
+  if (!name || !currentClientId) return
+
+  const { error } = await supabase.from('profiles').update({
+    full_name: name,
+    price_per_training: price
+  }).eq('id', currentClientId)
+
+  if (error) {
+    alert('Błąd: ' + error.message)
+    return
+  }
+  closeModal('modal-edit')
   openClient(currentClientId)
 }
 
