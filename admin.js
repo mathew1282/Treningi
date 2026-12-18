@@ -8,6 +8,7 @@ let clientsCache = []
 let selectedClients = new Set()
 let deleteMode = false
 let filters = { from: null, to: null, clients: new Set(), types: new Set() }
+let showAllClientsInSort = false
 
 function showView(id, el) {
   document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
@@ -276,6 +277,7 @@ async function loadTrainings() {
 }
 
 async function openSortModal() {
+  showAllClientsInSort = false
   const { data } = await supabase.from('trainings').select('training_date')
   const months = new Set()
   ;(data||[]).forEach(t => {
@@ -289,20 +291,29 @@ async function openSortModal() {
     return `<div class="month-tile" onclick="selectMonth('${m}')">${name}</div>`
   }).join('')
 
+  renderSortClients()
+  openModal('modal-sort')
+}
+
+function renderSortClients() {
   const cBox = document.getElementById('sort-clients-tiles')
+  if (clientsCache.length > 5 && !showAllClientsInSort) {
+    cBox.innerHTML = `<div class="client-tile" onclick="showAllClientsInSort=true; renderSortClients()">Klienci (${clientsCache.length})</div>`
+    return
+  }
   cBox.innerHTML = clientsCache.map(c => `
     <div class="client-tile ${filters.clients.has(c.id)?'selected':''}" onclick="toggleSortClient('${c.id}')">
       ${c.full_name}
     </div>
   `).join('')
-
-  openModal('modal-sort')
 }
 
 function selectMonth(ym) {
   const [y, m] = ym.split('-').map(Number)
-  const from = new Date(y, m-1, 1).toISOString().slice(0,10)
-  const to = new Date(y, m, 0).toISOString().slice(0,10)
+  const fromDate = new Date(y, m - 1, 1)
+  const toDate = new Date(y, m, 0) // last day of month
+  const from = fromDate.toISOString().slice(0, 10)
+  const to = toDate.toISOString().slice(0, 10)
   document.getElementById('sort-from').value = from
   document.getElementById('sort-to').value = to
 }
@@ -310,12 +321,7 @@ function selectMonth(ym) {
 function toggleSortClient(id) {
   if (filters.clients.has(id)) filters.clients.delete(id)
   else filters.clients.add(id)
-  const tiles = document.querySelectorAll('#sort-clients-tiles .client-tile')
-  tiles.forEach(t => {
-    if (t.textContent.trim() === clientsCache.find(c => c.id === id)?.full_name) {
-      t.classList.toggle('selected', filters.clients.has(id))
-    }
-  })
+  renderSortClients()
 }
 
 function applySort() {
