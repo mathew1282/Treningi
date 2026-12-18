@@ -90,6 +90,25 @@ async function renderClientTrainings(id, groupPaid = false) {
   }
   document.getElementById('detail-stats').innerHTML = stats
 
+  // Historia płatności
+  const { data: paidHistory } = await supabase.from('training_participants')
+    .select('amount, trainings(training_date)')
+    .eq('client_id', id)
+    .eq('paid', true)
+    .order('trainings(training_date)', { ascending: false })
+    .limit(8)
+
+  let historyHtml = ''
+  if (paidHistory && paidHistory.length) {
+    historyHtml = '<div style="margin-top:14px;"><strong>Ostatnie płatności</strong><div style="margin-top:6px;">'
+    historyHtml += paidHistory.map(p => {
+      const d = new Date(p.trainings.training_date)
+      return `<div class="muted" style="font-size:13px;padding:3px 0;">${d.toLocaleDateString('pl-PL')} – ${p.amount} zł</div>`
+    }).join('')
+    historyHtml += '</div></div>'
+  }
+  document.getElementById('detail-stats').innerHTML += historyHtml
+
   const tList = document.getElementById('client-trainings')
   if (!trainings?.length) {
     tList.innerHTML = '<p class="muted">Brak treningów</p>'
@@ -525,7 +544,7 @@ async function loadStats() {
   const net = totalMoney - clubFee
 
   let html = `
-    <div class="stats-box">
+    <div class="stats-box stats-year">
       <strong>Rok ${year} – podsumowanie</strong>
       <p>Wszystkie treningi: ${totalCount}</p>
       <p>Indywidualne: ${indTotal}</p>
@@ -550,11 +569,15 @@ async function loadStats() {
 
     html += `
       <div class="stats-box">
-        <strong>${months[i]}</strong>
-        <p>Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh}</p>
-        <p>Zarobek: ${m.money.toFixed(2)} zł | Netto: ${mNet.toFixed(2)} zł</p>
-        <p class="muted">Najwięcej treningów: ${topCount.name} (${topCount.count})</p>
-        <p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(2)} zł)</p>
+        <strong style="font-size:17px;">${months[i]}</strong>
+        <div style="display:flex;gap:12px;margin:8px 0;flex-wrap:wrap;">
+          <span style="color:#60a5fa;">Ind: <strong>${m.ind}</strong></span>
+          <span style="color:#fbbf24;">Grupa: <strong>${m.grp}</strong></span>
+          <span style="color:#22c55e;">FH: <strong>${m.fh}</strong></span>
+        </div>
+        <p>Zarobek: <strong>${m.money.toFixed(0)} zł</strong> &nbsp;|&nbsp; Netto: <strong style="color:#4ade80;">${mNet.toFixed(0)} zł</strong></p>
+        <p class="muted" style="margin-top:6px;">Najwięcej treningów: <strong>${topCount.name}</strong> (${topCount.count})</p>
+        <p class="muted">Najwięcej zapłacił: <strong>${topPaid.name}</strong> (${topPaid.paid.toFixed(0)} zł)</p>
       </div>
     `
   })
