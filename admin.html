@@ -25,11 +25,13 @@
 
   <div id="view-treningi" class="view-section active">
     <h2>Treningi</h2>
-    <div style="display:flex;gap:8px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
       <button class="btn btn-primary" onclick="openAddTraining()">+ Dodaj trening</button>
       <button class="btn btn-secondary" onclick="toggleDeleteMode()">Usuń</button>
+      <button class="btn" style="background:#22c55e;color:#000;" onclick="openAddFH()">FH</button>
+      <button class="btn btn-secondary" onclick="openSortTrainings()">Sortuj</button>
     </div>
-    <div id="trainings-list" style="margin-top:16px;"></div>
+    <div id="trainings-list"></div>
   </div>
 
   <div id="view-klienci" class="view-section">
@@ -40,6 +42,7 @@
   <div id="view-wiecej" class="view-section">
     <h2>Więcej</h2>
     <button class="btn btn-primary" onclick="showView('view-dodaj-klienta')">Dodaj klienta</button>
+    <button class="btn btn-primary" style="margin-top:8px;" onclick="showView('view-statystyki')">Statystyki</button>
   </div>
 
   <div id="view-dodaj-klienta" class="view-section">
@@ -51,15 +54,24 @@
     <button class="btn btn-secondary" onclick="showView('view-wiecej')">← Wróć</button>
   </div>
 
+  <div id="view-statystyki" class="view-section">
+    <button class="btn btn-secondary" onclick="showView('view-wiecej')">← Wróć</button>
+    <h2>Statystyki miesiąca</h2>
+    <div id="stats-content"></div>
+  </div>
+
   <div id="view-klient" class="view-section">
     <button class="btn btn-secondary" onclick="showView('view-klienci')">← Wróć</button>
     <h2 id="detail-name"></h2>
     <p id="detail-price" class="muted"></p>
     <div id="detail-stats"></div>
-    <button class="btn btn-primary" style="margin-top:12px;" onclick="openBuyPackage()">Wykup karnet</button>
-    <button class="btn btn-secondary" style="margin-top:8px;" onclick="openEditClient()">Edytuj klienta</button>
-    <button class="btn btn-primary" style="margin-top:8px;background:#22c55e;" onclick="openPayDebt()">Zapłać zaległość</button>
-    <button class="btn btn-secondary" style="margin-top:8px;" onclick="undoLastPayment()">Cofnij ostatnią płatność</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+      <button class="btn btn-primary" onclick="openBuyPackage()">Wykup karnet</button>
+      <button class="btn btn-secondary" onclick="openEditClient()">Edytuj</button>
+      <button class="btn" style="background:#22c55e;color:#000;" onclick="openPayDebt()">Zapłać zaległość</button>
+      <button class="btn btn-secondary" onclick="undoLastPayment()">Cofnij płatność</button>
+      <button class="btn btn-secondary" onclick="openSortClient()">Sortuj</button>
+    </div>
     <div id="client-trainings" style="margin-top:20px;"></div>
   </div>
 
@@ -83,6 +95,15 @@
       <input id="training-date" type="datetime-local" step="300" />
       <button class="btn btn-primary" onclick="saveTraining()">Zapisz trening</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-training')">Anuluj</button>
+    </div>
+  </div>
+
+  <div id="modal-fh" class="modal">
+    <div class="modal-box">
+      <h3>Dodaj FH</h3>
+      <input id="fh-date" type="datetime-local" step="300" />
+      <button class="btn btn-primary" onclick="saveFH()">Zapisz FH (100 zł)</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-fh')">Anuluj</button>
     </div>
   </div>
 
@@ -111,8 +132,21 @@
       <h3>Zapłać zaległość</h3>
       <p id="pay-info" class="muted" style="margin-bottom:10px;"></p>
       <input id="pay-amount" type="number" placeholder="Kwota zapłacona (zł)" />
+      <label style="display:flex;align-items:center;gap:8px;margin:10px 0;">
+        <input type="checkbox" id="pay-group" /> Zgrupuj opłacone treningi
+      </label>
       <button class="btn btn-primary" onclick="savePayment()">Zapisz płatność</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-pay')">Anuluj</button>
+    </div>
+  </div>
+
+  <div id="modal-sort" class="modal">
+    <div class="modal-box">
+      <h3>Sortuj</h3>
+      <button class="btn btn-secondary full" onclick="sortBy('date')">Data</button>
+      <button class="btn btn-secondary full" onclick="sortBy('client')">Klient</button>
+      <button class="btn btn-secondary full" onclick="sortBy('type')">Rodzaj</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-sort')">Zamknij</button>
     </div>
   </div>
 
