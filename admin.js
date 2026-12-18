@@ -111,19 +111,27 @@ async function renderClientTrainings(id, groupPaid = false) {
     html += paidOnes.map(t => formatTrainingLine(t)).join('')
   }
 
-  html += unpaidOnes.map(t => formatTrainingLine(t)).join('')
+  html += unpaidOnes.map(t => formatTrainingLine(t, true)).join('')
   tList.innerHTML = html
 }
 
-function formatTrainingLine(t) {
+function formatTrainingLine(t, showPayBtn = false) {
   const d = new Date(t.trainings.training_date)
   const time = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
   const date = d.toLocaleDateString('pl-PL')
-  return `<div class="training-card" style="cursor:default;">
+  const typeColor = t.trainings.type === 'indywidualny' ? '#60a5fa' : t.trainings.type === 'grupa' ? '#fbbf24' : '#22c55e'
+  return `<div class="training-card" style="cursor:default;display:flex;justify-content:space-between;align-items:center;">
     <span class="${t.paid ? 'paid' : 'unpaid'}">
-      ${date} ${time} – ${t.paid ? 'Opłacony' : 'Do zapłaty'} (${t.trainings.type})
+      ${date} ${time} – ${t.paid ? 'Opłacony' : 'Do zapłaty'} 
+      <span style="color:${typeColor};font-weight:600;">(${t.trainings.type})</span>
     </span>
+    ${showPayBtn && !t.paid ? `<button class="btn btn-secondary" style="padding:4px 8px;font-size:12px;background:#22c55e;color:#000;" onclick="markPaid('${t.id}')">Opłać</button>` : ''}
   </div>`
+}
+
+async function markPaid(participantId) {
+  await supabase.from('training_participants').update({ paid: true }).eq('id', participantId)
+  if (currentClientId) await renderClientTrainings(currentClientId)
 }
 
 function setType(type) {
@@ -250,7 +258,6 @@ function clearSort() {
 
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
-  // Show clear button if filters active
   const header = document.querySelector('#view-treningi .btn-secondary[onclick="openSortModal()"]')
   if (header) {
     let clearBtn = document.getElementById('clear-sort-btn')
@@ -267,6 +274,7 @@ async function loadTrainings() {
       clearBtn.remove()
     }
   }
+
   let query = supabase.from('trainings')
     .select('*, training_participants(client_id, amount, paid, profiles(full_name))')
     .order('training_date', { ascending: false })
@@ -284,14 +292,32 @@ async function loadTrainings() {
     )
   }
 
+  // Summary for current month
+  const now = new Date()
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59).toISOString()
+  const monthTrainings = (data || []).filter(t => t.training_date >= monthStart && t.training_date <= monthEnd)
+  const monthCount = monthTrainings.length
+  const monthMoney = monthTrainings.reduce((s, t) => s + (t.total_price || 0), 0)
+  let summary = document.getElementById('month-summary')
+  if (!summary) {
+    summary = document.createElement('div')
+    summary.id = 'month-summary'
+    summary.className = 'muted'
+    summary.style.marginBottom = '12px'
+    document.querySelector('#view-treningi h2').after(summary)
+  }
+  summary.textContent = `Ten miesiąc: ${monthCount} treningów • ${monthMoney.toFixed(0)} zł`
+
   if (!filtered.length) { list.innerHTML = '<p class="muted">Brak treningów dla wybranych filtrów</p>'; return }
   list.innerHTML = filtered.map(t => {
     const names = t.training_participants?.map(p => p.profiles?.full_name).join(', ') || 'FH'
     const d = new Date(t.training_date)
     const time = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
+    const typeColor = t.type === 'indywidualny' ? '#60a5fa' : t.type === 'grupa' ? '#fbbf24' : '#22c55e'
     return `<div class="training-card" style="cursor:default;display:flex;justify-content:space-between;align-items:center;">
       <div>
-        <strong>${d.toLocaleDateString('pl-PL')} ${time}</strong> – ${t.type}<br>
+        <strong>${d.toLocaleDateString('pl-PL')} ${time}</strong> – <span style="color:${typeColor};font-weight:600;">${t.type}</span><br>
         <span class="muted">${names} (${t.total_price} zł)</span>
       </div>
       ${deleteMode ? `<button class="btn btn-secondary" style="padding:6px 10px;background:#ef4444;" onclick="deleteTraining('${t.id}')">×</button>` : ''}
@@ -334,7 +360,7 @@ function renderSortClients() {
 function selectMonth(ym) {
   const [y, m] = ym.split('-').map(Number)
   const fromDate = new Date(y, m - 1, 1)
-  const toDate = new Date(y, m, 0) // last day of month
+  const toDate = new Date(y, m, 0)
   const pad = n => String(n).padStart(2, '0')
   const from = `${fromDate.getFullYear()}-${pad(fromDate.getMonth()+1)}-${pad(fromDate.getDate())}`
   const to = `${toDate.getFullYear()}-${pad(toDate.getMonth()+1)}-${pad(toDate.getDate())}`
@@ -402,6 +428,14 @@ async function saveEditClient() {
   if (error) { alert('Błąd: ' + error.message); return }
   closeModal('modal-edit')
   openClient(currentClientId)
+}
+
+async function deleteClient() {
+  if (!currentClientId) return
+  if (!confirm('Na pewno usunąć tego klienta? Wszystkie jego treningi też znikną.')) return
+  await supabase.from('profiles').delete().eq('id', currentClientId)
+  closeModal('modal-edit')
+  showView('view-klienci')
 }
 
 async function openPayDebt() {
