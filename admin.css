@@ -9,6 +9,7 @@ h2 { margin-bottom: 12px; font-size: 22px; }
 .btn-primary { background: #e11d48; color: #fff; }
 .btn-secondary { background: #333; color: #fff; }
 .btn-logout { background: #333; color: #fff; padding: 8px 14px; }
+.full { width: 100%; }
 input, select { width: 100%; padding: 12px; margin-bottom: 10px; border: none; border-radius: 10px; background: #222; color: white; font-size: 15px; }
 .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #111; border-top: 1px solid #222; display: flex; justify-content: space-around; padding: 10px 0 14px; z-index: 100; }
 .nav-item { color: #777; text-decoration: none; font-size: 11px; text-align: center; }
@@ -22,3 +23,5 @@ input, select { width: 100%; padding: 12px; margin-bottom: 10px; border: none; b
 .client-tile.selected { border-color: #facc15; background: #333; }
 .paid { color: #4ade80; }
 .unpaid { color: #f87171; }
+.group-header { background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 10px; margin-bottom: 6px; cursor: pointer; }
+.stats-box { background: #161616; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
