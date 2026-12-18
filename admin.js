@@ -603,14 +603,21 @@ async function init() {
 
 init()
 function applyTheme() {
-  if (localStorage.getItem('theme') === 'light') {
+  const theme = localStorage.getItem('theme') || 'dark'
+  if (theme === 'light') {
     document.body.classList.add('light')
   } else {
     document.body.classList.remove('light')
   }
 }
 function toggleTheme() {
-  const isLight = document.body.classList.toggle('light')
-  localStorage.setItem('theme', isLight ? 'light' : 'dark')
+  const isLight = !document.body.classList.contains('light')
+  if (isLight) {
+    document.body.classList.add('light')
+    localStorage.setItem('theme', 'light')
+  } else {
+    document.body.classList.remove('light')
+    localStorage.setItem('theme', 'dark')
+  }
 }
 applyTheme()
