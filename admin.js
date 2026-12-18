@@ -242,8 +242,31 @@ async function deleteTraining(id) {
   loadTrainings()
 }
 
+function clearSort() {
+  filters = { from: null, to: null, clients: new Set(), types: new Set() }
+  document.querySelectorAll('.sort-type.active').forEach(b => b.classList.remove('active'))
+  loadTrainings()
+}
+
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
+  // Show clear button if filters active
+  const header = document.querySelector('#view-treningi .btn-secondary[onclick="openSortModal()"]')
+  if (header) {
+    let clearBtn = document.getElementById('clear-sort-btn')
+    const hasFilter = filters.from || filters.to || filters.clients.size || filters.types.size
+    if (hasFilter && !clearBtn) {
+      clearBtn = document.createElement('button')
+      clearBtn.id = 'clear-sort-btn'
+      clearBtn.className = 'btn btn-secondary'
+      clearBtn.style.background = '#ef4444'
+      clearBtn.textContent = '×'
+      clearBtn.onclick = clearSort
+      header.parentNode.insertBefore(clearBtn, header.nextSibling)
+    } else if (!hasFilter && clearBtn) {
+      clearBtn.remove()
+    }
+  }
   let query = supabase.from('trainings')
     .select('*, training_participants(client_id, amount, paid, profiles(full_name))')
     .order('training_date', { ascending: false })
