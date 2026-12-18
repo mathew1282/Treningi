@@ -7,8 +7,7 @@ let trainingType = 'indywidualny'
 let clientsCache = []
 let selectedClients = new Set()
 let deleteMode = false
-let sortContext = 'trainings' // or 'client'
-let currentMonth = new Date()
+let filters = { from: null, to: null, clients: new Set(), types: new Set() }
 
 function showView(id, el) {
   document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
@@ -65,7 +64,6 @@ async function openClient(id) {
   const { data: c } = await supabase.from('profiles').select('*').eq('id',id).single()
   document.getElementById('detail-name').textContent = c.full_name
   document.getElementById('detail-price').textContent = (c.price_per_training||0) + ' zł / trening'
-
   await renderClientTrainings(id)
 }
 
@@ -97,7 +95,6 @@ async function renderClientTrainings(id, groupPaid = false) {
     return
   }
 
-  // Simple grouping for paid if requested
   let html = ''
   const paidOnes = trainings.filter(t => t.paid)
   const unpaidOnes = trainings.filter(t => !t.paid)
@@ -246,17 +243,25 @@ async function deleteTraining(id) {
 
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
-  const start = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1).toISOString()
-  const end = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0, 23, 59, 59).toISOString()
-
-  const { data } = await supabase.from('trainings')
+  let query = supabase.from('trainings')
     .select('*, training_participants(client_id, amount, paid, profiles(full_name))')
-    .gte('training_date', start)
-    .lte('training_date', end)
     .order('training_date', { ascending: false })
 
-  if (!data?.length) { list.innerHTML = '<p class="muted">Brak treningów w tym miesiącu</p>'; return }
-  list.innerHTML = data.map(t => {
+  if (filters.from) query = query.gte('training_date', filters.from)
+  if (filters.to) query = query.lte('training_date', filters.to + 'T23:59:59')
+  if (filters.types.size) query = query.in('type', [...filters.types])
+
+  const { data } = await query
+  let filtered = data || []
+
+  if (filters.clients.size) {
+    filtered = filtered.filter(t => 
+      t.training_participants?.some(p => filters.clients.has(p.client_id))
+    )
+  }
+
+  if (!filtered.length) { list.innerHTML = '<p class="muted">Brak treningów dla wybranych filtrów</p>'; return }
+  list.innerHTML = filtered.map(t => {
     const names = t.training_participants?.map(p => p.profiles?.full_name).join(', ') || 'FH'
     const d = new Date(t.training_date)
     const time = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
@@ -270,23 +275,55 @@ async function loadTrainings() {
   }).join('')
 }
 
-function openSortTrainings() {
-  sortContext = 'trainings'
+async function openSortModal() {
+  // Załaduj miesiące z treningów
+  const { data } = await supabase.from('trainings').select('training_date')
+  const months = new Set()
+  ;(data||[]).forEach(t => {
+    const d = new Date(t.training_date)
+    months.add(d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'))
+  })
+  const tiles = document.getElementById('month-tiles')
+  tiles.innerHTML = [...months].sort().map(m => {
+    const [y, mon] = m.split('-')
+    const name = new Date(y, mon-1).toLocaleDateString('pl-PL', { month: 'short', year: 'numeric' })
+    return `<div class="month-tile" onclick="selectMonth('${m}')">${name}</div>`
+  }).join('')
+
+  // Klienci
+  const cBox = document.getElementById('sort-clients')
+  cBox.innerHTML = clientsCache.map(c => `
+    <label style="display:block;padding:4px 0;">
+      <input type="checkbox" value="${c.id}" class="sort-client-cb" ${filters.clients.has(c.id)?'checked':''}> ${c.full_name}
+    </label>
+  `).join('')
+
   openModal('modal-sort')
 }
 
-function openSortClient() {
-  sortContext = 'client'
-  openModal('modal-sort')
+function selectMonth(ym) {
+  const [y, m] = ym.split('-').map(Number)
+  const from = new Date(y, m-1, 1).toISOString().slice(0,10)
+  const to = new Date(y, m, 0).toISOString().slice(0,10)
+  document.getElementById('sort-from').value = from
+  document.getElementById('sort-to').value = to
 }
 
-function sortBy(by) {
-  // Proste sortowanie – na razie tylko przeładowanie z inną kolejnością
+function applySort() {
+  filters.from = document.getElementById('sort-from').value || null
+  filters.to = document.getElementById('sort-to').value || null
+  filters.clients = new Set([...document.querySelectorAll('.sort-client-cb:checked')].map(cb => cb.value))
+  filters.types = new Set([...document.querySelectorAll('.sort-type.active')].map(b => b.dataset.type))
   closeModal('modal-sort')
-  if (sortContext === 'trainings') loadTrainings()
-  else if (currentClientId) renderClientTrainings(currentClientId)
-  alert('Sortowanie po: ' + by + ' (podstawowe wdrożone)')
+  loadTrainings()
 }
+
+// Typy w sortowaniu
+document.addEventListener('click', e => {
+  if (e.target.classList.contains('sort-type')) {
+    e.target.classList.toggle('active')
+  }
+})
 
 function openBuyPackage() {
   document.getElementById('pkg-entries').value = ''
@@ -382,46 +419,58 @@ async function undoLastPayment() {
 }
 
 async function loadStats() {
-  const start = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1).toISOString()
-  const end = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0, 23, 59, 59).toISOString()
-
+  const year = new Date().getFullYear()
   const { data } = await supabase.from('trainings')
-    .select('type, total_price')
-    .gte('training_date', start)
-    .lte('training_date', end)
+    .select('type, total_price, training_date')
+    .gte('training_date', year + '-01-01')
+    .lte('training_date', year + '-12-31T23:59:59')
 
   const all = data || []
-  const ind = all.filter(t => t.type === 'indywidualny')
-  const grp = all.filter(t => t.type === 'grupa')
-  const fh = all.filter(t => t.type === 'fh')
+  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,money:0}))
+
+  all.forEach(t => {
+    const m = new Date(t.training_date).getMonth()
+    byMonth[m].money += t.total_price || 0
+    if (t.type === 'indywidualny') byMonth[m].ind++
+    else if (t.type === 'grupa') byMonth[m].grp++
+    else if (t.type === 'fh') byMonth[m].fh++
+  })
 
   const totalCount = all.length
-  const totalMoney = all.reduce((s, t) => s + (t.total_price || 0), 0)
-  const clubFee = (ind.length + grp.length) * 30
+  const totalMoney = all.reduce((s,t) => s + (t.total_price||0), 0)
+  const indTotal = all.filter(t => t.type==='indywidualny').length
+  const grpTotal = all.filter(t => t.type==='grupa').length
+  const fhTotal = all.filter(t => t.type==='fh').length
+  const clubFee = (indTotal + grpTotal) * 30
   const net = totalMoney - clubFee
-  const fhMoney = fh.reduce((s, t) => s + (t.total_price || 0), 0)
-  // Prosty wynik FH (możesz później doprecyzować "pkt")
-  const fhResult = fhMoney - (fh.length * 20) // przykładowa opłata
 
-  const content = document.getElementById('stats-content')
-  content.innerHTML = `
+  let html = `
     <div class="stats-box">
-      <strong>Miesiąc: ${currentMonth.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })}</strong>
+      <strong>Rok ${year} – podsumowanie</strong>
       <p>Wszystkie treningi: ${totalCount}</p>
-      <p>Indywidualne: ${ind.length}</p>
-      <p>Grupowe: ${grp.length}</p>
-      <p>FH: ${fh.length}</p>
-    </div>
-    <div class="stats-box">
+      <p>Indywidualne: ${indTotal}</p>
+      <p>Grupowe: ${grpTotal}</p>
+      <p>FH: ${fhTotal}</p>
       <p>Całkowity zarobek: <strong>${totalMoney.toFixed(2)} zł</strong></p>
-      <p>Składka klubowa (30 zł × ${ind.length + grp.length}): ${clubFee} zł</p>
-      <p>Po odjęciu składki: <strong>${net.toFixed(2)} zł</strong></p>
-    </div>
-    <div class="stats-box">
-      <p>Kwota FH: ${fhMoney.toFixed(2)} zł</p>
-      <p>Wynik FH: <span style="color:${fhResult >= 0 ? '#4ade80' : '#f87171'};font-weight:bold;">${fhResult.toFixed(2)} zł</span></p>
+      <p>Składka klubowa: ${clubFee} zł</p>
+      <p>Zarobek netto: <strong>${net.toFixed(2)} zł</strong></p>
     </div>
   `
+
+  const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
+  byMonth.forEach((m, i) => {
+    if (m.ind + m.grp + m.fh === 0) return
+    const mNet = m.money - ((m.ind + m.grp) * 30)
+    html += `
+      <div class="stats-box">
+        <strong>${months[i]}</strong>
+        <p>Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh}</p>
+        <p>Zarobek: ${m.money.toFixed(2)} zł | Netto: ${mNet.toFixed(2)} zł</p>
+      </div>
+    `
+  })
+
+  document.getElementById('stats-content').innerHTML = html
 }
 
 async function logout() {
@@ -435,6 +484,8 @@ async function init() {
   const { data: p } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).single()
   if (p?.role !== 'admin') { window.location.href = 'index.html'; return }
   document.getElementById('admin-name').textContent = p.full_name || user.email
+  const { data: cl } = await supabase.from('profiles').select('id, full_name').eq('role','client')
+  clientsCache = cl || []
   loadTrainings()
 }
 
