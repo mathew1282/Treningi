@@ -312,8 +312,9 @@ function selectMonth(ym) {
   const [y, m] = ym.split('-').map(Number)
   const fromDate = new Date(y, m - 1, 1)
   const toDate = new Date(y, m, 0) // last day of month
-  const from = fromDate.toISOString().slice(0, 10)
-  const to = toDate.toISOString().slice(0, 10)
+  const pad = n => String(n).padStart(2, '0')
+  const from = `${fromDate.getFullYear()}-${pad(fromDate.getMonth()+1)}-${pad(fromDate.getDate())}`
+  const to = `${toDate.getFullYear()}-${pad(toDate.getMonth()+1)}-${pad(toDate.getDate())}`
   document.getElementById('sort-from').value = from
   document.getElementById('sort-to').value = to
 }
