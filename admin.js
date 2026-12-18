@@ -276,7 +276,6 @@ async function loadTrainings() {
 }
 
 async function openSortModal() {
-  // Załaduj miesiące z treningów
   const { data } = await supabase.from('trainings').select('training_date')
   const months = new Set()
   ;(data||[]).forEach(t => {
@@ -290,12 +289,11 @@ async function openSortModal() {
     return `<div class="month-tile" onclick="selectMonth('${m}')">${name}</div>`
   }).join('')
 
-  // Klienci
-  const cBox = document.getElementById('sort-clients')
+  const cBox = document.getElementById('sort-clients-tiles')
   cBox.innerHTML = clientsCache.map(c => `
-    <label style="display:block;padding:4px 0;">
-      <input type="checkbox" value="${c.id}" class="sort-client-cb" ${filters.clients.has(c.id)?'checked':''}> ${c.full_name}
-    </label>
+    <div class="client-tile ${filters.clients.has(c.id)?'selected':''}" onclick="toggleSortClient('${c.id}')">
+      ${c.full_name}
+    </div>
   `).join('')
 
   openModal('modal-sort')
@@ -309,16 +307,25 @@ function selectMonth(ym) {
   document.getElementById('sort-to').value = to
 }
 
+function toggleSortClient(id) {
+  if (filters.clients.has(id)) filters.clients.delete(id)
+  else filters.clients.add(id)
+  const tiles = document.querySelectorAll('#sort-clients-tiles .client-tile')
+  tiles.forEach(t => {
+    if (t.textContent.trim() === clientsCache.find(c => c.id === id)?.full_name) {
+      t.classList.toggle('selected', filters.clients.has(id))
+    }
+  })
+}
+
 function applySort() {
   filters.from = document.getElementById('sort-from').value || null
   filters.to = document.getElementById('sort-to').value || null
-  filters.clients = new Set([...document.querySelectorAll('.sort-client-cb:checked')].map(cb => cb.value))
   filters.types = new Set([...document.querySelectorAll('.sort-type.active')].map(b => b.dataset.type))
   closeModal('modal-sort')
   loadTrainings()
 }
 
-// Typy w sortowaniu
 document.addEventListener('click', e => {
   if (e.target.classList.contains('sort-type')) {
     e.target.classList.toggle('active')
@@ -420,13 +427,13 @@ async function undoLastPayment() {
 
 async function loadStats() {
   const year = new Date().getFullYear()
-  const { data } = await supabase.from('trainings')
-    .select('type, total_price, training_date')
+  const { data: trainings } = await supabase.from('trainings')
+    .select('id, type, total_price, training_date, training_participants(client_id, amount, paid, profiles(full_name))')
     .gte('training_date', year + '-01-01')
     .lte('training_date', year + '-12-31T23:59:59')
 
-  const all = data || []
-  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,money:0}))
+  const all = trainings || []
+  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,money:0, clients: {}}))
 
   all.forEach(t => {
     const m = new Date(t.training_date).getMonth()
@@ -434,6 +441,15 @@ async function loadStats() {
     if (t.type === 'indywidualny') byMonth[m].ind++
     else if (t.type === 'grupa') byMonth[m].grp++
     else if (t.type === 'fh') byMonth[m].fh++
+
+    ;(t.training_participants || []).forEach(p => {
+      if (!p.client_id) return
+      if (!byMonth[m].clients[p.client_id]) {
+        byMonth[m].clients[p.client_id] = { name: p.profiles?.full_name || '?', count: 0, paid: 0 }
+      }
+      byMonth[m].clients[p.client_id].count++
+      if (p.paid) byMonth[m].clients[p.client_id].paid += p.amount || 0
+    })
   })
 
   const totalCount = all.length
@@ -461,11 +477,20 @@ async function loadStats() {
   byMonth.forEach((m, i) => {
     if (m.ind + m.grp + m.fh === 0) return
     const mNet = m.money - ((m.ind + m.grp) * 30)
+    let topCount = { name: '-', count: 0 }
+    let topPaid = { name: '-', paid: 0 }
+    Object.values(m.clients).forEach(c => {
+      if (c.count > topCount.count) topCount = c
+      if (c.paid > topPaid.paid) topPaid = c
+    })
+
     html += `
       <div class="stats-box">
         <strong>${months[i]}</strong>
         <p>Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh}</p>
         <p>Zarobek: ${m.money.toFixed(2)} zł | Netto: ${mNet.toFixed(2)} zł</p>
+        <p class="muted">Najwięcej treningów: ${topCount.name} (${topCount.count})</p>
+        <p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(2)} zł)</p>
       </div>
     `
   })
