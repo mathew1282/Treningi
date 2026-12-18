@@ -20,10 +20,11 @@ input, select { width: 100%; padding: 12px; margin-bottom: 10px; border: none; b
 .modal.open { display: flex; }
 .modal-box { background: #161616; padding: 20px; border-radius: 16px; width: 90%; max-width: 380px; max-height: 90vh; overflow: auto; }
 .client-tile { background: #222; border: 2px solid #333; border-radius: 12px; padding: 12px 10px; text-align: center; font-size: 13px; cursor: pointer; min-width: 90px; }
-.client-tile.selected { border-color: #facc15; background: #333; }
+.client-tile.selected { border-color: #ef4444; background: #333; }
 .paid { color: #4ade80; }
 .unpaid { color: #f87171; }
 .group-header { background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 10px; margin-bottom: 6px; cursor: pointer; }
 .stats-box { background: #161616; border-radius: 12px; padding: 14px; margin-bottom: 10px; }
 .month-tile { background: #222; border: 1px solid #444; border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
 .month-tile.active { border-color: #e11d48; background: #333; }
+.sort-type.active { border: 2px solid #ef4444; }
