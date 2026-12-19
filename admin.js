@@ -516,14 +516,22 @@ async function loadStats() {
     .lte('training_date', year + '-12-31T23:59:59')
 
   const all = trainings || []
-  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,money:0, clients: {}}))
+  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,money:0, clients: {}, weeks: {}}))
 
   all.forEach(t => {
-    const m = new Date(t.training_date).getMonth()
+    const d = new Date(t.training_date)
+    const m = d.getMonth()
     byMonth[m].money += t.total_price || 0
     if (t.type === 'indywidualny') byMonth[m].ind++
     else if (t.type === 'grupa') byMonth[m].grp++
     else if (t.type === 'fh') byMonth[m].fh++
+
+    const wn = getWeekNumber(d)
+    if (!byMonth[m].weeks[wn]) byMonth[m].weeks[wn] = {ind:0,grp:0,fh:0,money:0}
+    byMonth[m].weeks[wn].money += t.total_price || 0
+    if (t.type === 'indywidualny') byMonth[m].weeks[wn].ind++
+    else if (t.type === 'grupa') byMonth[m].weeks[wn].grp++
+    else if (t.type === 'fh') byMonth[m].weeks[wn].fh++
 
     ;(t.training_participants || []).forEach(p => {
       if (!p.client_id) return
@@ -543,56 +551,22 @@ async function loadStats() {
   const clubFee = (indTotal + grpTotal) * 30
   const net = totalMoney - clubFee
 
-  // Tydzień
-  const now = new Date()
-  const day = now.getDay() || 7
-  const monday = new Date(now)
-  monday.setDate(now.getDate() - day + 1)
-  const sunday = new Date(monday)
-  sunday.setDate(monday.getDate() + 6)
-  const weekNum = getWeekNumber(now)
-  const weekStart = monday.toISOString().slice(0,10)
-  const weekEnd = sunday.toISOString().slice(0,10)
-
-  const { data: weekData } = await supabase.from('trainings')
-    .select('type, total_price')
-    .gte('training_date', weekStart)
-    .lte('training_date', weekEnd + 'T23:59:59')
-
-  const wAll = weekData || []
-  const wCount = wAll.length
-  const wMoney = wAll.reduce((s,t) => s + (t.total_price||0), 0)
-  const wInd = wAll.filter(t => t.type==='indywidualny').length
-  const wGrp = wAll.filter(t => t.type==='grupa').length
-  const wFh = wAll.filter(t => t.type==='fh').length
-
   let html = `
-    <div class="stats-box" style="border-left: 4px solid #e11d48;">
-      <strong>Tydzień ${weekNum}</strong>
-      <p class="muted" style="margin:4px 0 8px;">${monday.toLocaleDateString('pl-PL')} – ${sunday.toLocaleDateString('pl-PL')}</p>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px;">
-        <span>Treningi: <strong>${wCount}</strong></span>
-        <span style="color:#60a5fa;">Ind: ${wInd}</span>
-        <span style="color:#fbbf24;">Grupa: ${wGrp}</span>
-        <span style="color:#22c55e;">FH: ${wFh}</span>
-      </div>
-      <p>Zarobek: <strong>${wMoney.toFixed(0)} zł</strong></p>
-    </div>
     <div class="stats-box stats-year">
       <strong>Rok ${year} – podsumowanie</strong>
       <p>Wszystkie treningi: ${totalCount}</p>
-      <p>Indywidualne: ${indTotal}</p>
-      <p>Grupowe: ${grpTotal}</p>
-      <p>FH: ${fhTotal}</p>
-      <p>Całkowity zarobek: <strong>${totalMoney.toFixed(2)} zł</strong></p>
+      <p>Indywidualne: ${indTotal} &nbsp;|&nbsp; Grupowe: ${grpTotal} &nbsp;|&nbsp; FH: ${fhTotal}</p>
+      <p>Całkowity zarobek: <strong>${totalMoney.toFixed(0)} zł</strong></p>
       <p>Składka klubowa: ${clubFee} zł</p>
-      <p>Zarobek netto: <strong>${net.toFixed(2)} zł</strong></p>
+      <p>Zarobek netto: <strong>${net.toFixed(0)} zł</strong></p>
     </div>
   `
 
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
+  window.monthViews = window.monthViews || {}
+
   byMonth.forEach((m, i) => {
-    if (m.ind + m.grp + m.fh === 0) return
+    const view = window.monthViews[i] || 'month'
     const mNet = m.money - ((m.ind + m.grp) * 30)
     let topCount = { name: '-', count: 0 }
     let topPaid = { name: '-', paid: 0 }
@@ -601,9 +575,13 @@ async function loadStats() {
       if (c.paid > topPaid.paid) topPaid = c
     })
 
-    html += `
-      <div class="stats-box">
-        <strong style="font-size:17px;">${months[i]}</strong>
+    html += `<div class="stats-box" id="month-box-${i}">`
+    if (view === 'month') {
+      html += `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:17px;">${months[i]}</strong>
+          <button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="toggleMonthView(${i})">Tygodnie</button>
+        </div>
         <div style="display:flex;gap:12px;margin:8px 0;flex-wrap:wrap;">
           <span style="color:#60a5fa;">Ind: <strong>${m.ind}</strong></span>
           <span style="color:#fbbf24;">Grupa: <strong>${m.grp}</strong></span>
@@ -612,11 +590,46 @@ async function loadStats() {
         <p>Zarobek: <strong>${m.money.toFixed(0)} zł</strong> &nbsp;|&nbsp; Netto: <strong style="color:#4ade80;">${mNet.toFixed(0)} zł</strong></p>
         <p class="muted" style="margin-top:6px;">Najwięcej treningów: <strong>${topCount.name}</strong> (${topCount.count})</p>
         <p class="muted">Najwięcej zapłacił: <strong>${topPaid.name}</strong> (${topPaid.paid.toFixed(0)} zł)</p>
-      </div>
-    `
+      `
+    } else {
+      html += `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="toggleMonthView(${i})">${months[i]}</button>
+          <strong>Tygodnie</strong>
+        </div>
+      `
+      // Generate all weeks that touch this month
+      const first = new Date(year, i, 1)
+      const last = new Date(year, i + 1, 0)
+      const weeks = new Set()
+      for (let d = new Date(first); d <= last; d.setDate(d.getDate()+1)) {
+        weeks.add(getWeekNumber(d))
+      }
+      ;[...weeks].sort((a,b)=>a-b).forEach(wn => {
+        const w = m.weeks[wn] || {ind:0,grp:0,fh:0,money:0}
+        html += `
+          <div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;">
+            <strong>Tydzień ${wn}</strong>
+            <div style="display:flex;gap:10px;margin:4px 0;font-size:13px;">
+              <span style="color:#60a5fa;">Ind: ${w.ind}</span>
+              <span style="color:#fbbf24;">Grupa: ${w.grp}</span>
+              <span style="color:#22c55e;">FH: ${w.fh}</span>
+              <span>${w.money.toFixed(0)} zł</span>
+            </div>
+          </div>
+        `
+      })
+    }
+    html += `</div>`
   })
 
   document.getElementById('stats-content').innerHTML = html
+}
+
+function toggleMonthView(i) {
+  window.monthViews = window.monthViews || {}
+  window.monthViews[i] = window.monthViews[i] === 'weeks' ? 'month' : 'weeks'
+  loadStats()
 }
 
 async function logout() {
