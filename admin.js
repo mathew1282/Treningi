@@ -543,7 +543,41 @@ async function loadStats() {
   const clubFee = (indTotal + grpTotal) * 30
   const net = totalMoney - clubFee
 
+  // Tydzień
+  const now = new Date()
+  const day = now.getDay() || 7
+  const monday = new Date(now)
+  monday.setDate(now.getDate() - day + 1)
+  const sunday = new Date(monday)
+  sunday.setDate(monday.getDate() + 6)
+  const weekNum = getWeekNumber(now)
+  const weekStart = monday.toISOString().slice(0,10)
+  const weekEnd = sunday.toISOString().slice(0,10)
+
+  const { data: weekData } = await supabase.from('trainings')
+    .select('type, total_price')
+    .gte('training_date', weekStart)
+    .lte('training_date', weekEnd + 'T23:59:59')
+
+  const wAll = weekData || []
+  const wCount = wAll.length
+  const wMoney = wAll.reduce((s,t) => s + (t.total_price||0), 0)
+  const wInd = wAll.filter(t => t.type==='indywidualny').length
+  const wGrp = wAll.filter(t => t.type==='grupa').length
+  const wFh = wAll.filter(t => t.type==='fh').length
+
   let html = `
+    <div class="stats-box" style="border-left: 4px solid #e11d48;">
+      <strong>Tydzień ${weekNum}</strong>
+      <p class="muted" style="margin:4px 0 8px;">${monday.toLocaleDateString('pl-PL')} – ${sunday.toLocaleDateString('pl-PL')}</p>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:6px;">
+        <span>Treningi: <strong>${wCount}</strong></span>
+        <span style="color:#60a5fa;">Ind: ${wInd}</span>
+        <span style="color:#fbbf24;">Grupa: ${wGrp}</span>
+        <span style="color:#22c55e;">FH: ${wFh}</span>
+      </div>
+      <p>Zarobek: <strong>${wMoney.toFixed(0)} zł</strong></p>
+    </div>
     <div class="stats-box stats-year">
       <strong>Rok ${year} – podsumowanie</strong>
       <p>Wszystkie treningi: ${totalCount}</p>
@@ -621,3 +655,11 @@ function toggleTheme() {
   }
 }
 applyTheme()
+
+function getWeekNumber(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
+  const dayNum = date.getUTCDay() || 7
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum)
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1))
+  return Math.ceil((((date - yearStart) / 86400000) + 1)/7)
+}
