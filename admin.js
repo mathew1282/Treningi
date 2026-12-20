@@ -275,9 +275,19 @@ function clearSort() {
   loadTrainings()
 }
 
+let showAllTrainings = false
+
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
   const header = document.querySelector('#view-treningi .btn-secondary[onclick="openSortModal()"]')
+  if (header && !document.getElementById('historia-btn')) {
+    const hist = document.createElement('button')
+    hist.id = 'historia-btn'
+    hist.className = 'btn btn-secondary'
+    hist.textContent = showAllTrainings ? 'Bieżący miesiąc' : 'Historia'
+    hist.onclick = () => { showAllTrainings = !showAllTrainings; filters.from = null; filters.to = null; loadTrainings() }
+    header.parentNode.insertBefore(hist, header)
+  }
   if (header) {
     let clearBtn = document.getElementById('clear-sort-btn')
     const hasFilter = filters.from || filters.to || filters.clients.size || filters.types.size
@@ -292,6 +302,13 @@ async function loadTrainings() {
     } else if (!hasFilter && clearBtn) {
       clearBtn.remove()
     }
+  }
+
+  // Default: only current month unless Historia
+  if (!showAllTrainings && !filters.from && !filters.to) {
+    const now = new Date()
+    filters.from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0,10)
+    filters.to = new Date(now.getFullYear(), now.getMonth()+1, 0).toISOString().slice(0,10)
   }
 
   let query = supabase.from('trainings')
@@ -509,7 +526,12 @@ async function undoLastPayment() {
 }
 
 async function loadStats() {
-  const year = new Date().getFullYear()
+  const now = new Date()
+  const currentYear = now.getFullYear()
+  const currentMonth = now.getMonth()
+  window.statsYear = window.statsYear || currentYear
+
+  const year = window.statsYear
   const { data: trainings } = await supabase.from('trainings')
     .select('id, type, total_price, training_date, training_participants(client_id, amount, paid, profiles(full_name))')
     .gte('training_date', year + '-01-01')
@@ -551,7 +573,15 @@ async function loadStats() {
   const clubFee = (indTotal + grpTotal) * 30
   const net = totalMoney - clubFee
 
+  // Year tabs
+  let yearTabs = ''
+  const years = [currentYear - 1, currentYear, currentYear + 1].filter(y => y >= 2025)
+  years.forEach(y => {
+    yearTabs += `<button class="btn ${y===year?'btn-primary':'btn-secondary'}" style="padding:6px 12px;margin-right:6px;" onclick="setStatsYear(${y})">${y}</button>`
+  })
+
   let html = `
+    <div style="margin-bottom:12px;">${yearTabs}</div>
     <div class="stats-box stats-year">
       <strong>Rok ${year} – podsumowanie</strong>
       <p>Wszystkie treningi: ${totalCount}</p>
@@ -565,7 +595,10 @@ async function loadStats() {
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
   window.monthViews = window.monthViews || {}
 
-  byMonth.forEach((m, i) => {
+  // Show only up to current month (if viewing current year), newest first
+  const maxMonth = (year === currentYear) ? currentMonth : 11
+  for (let i = maxMonth; i >= 0; i--) {
+    const m = byMonth[i]
     const view = window.monthViews[i] || 'month'
     const mNet = m.money - ((m.ind + m.grp) * 30)
     let topCount = { name: '-', count: 0 }
@@ -598,7 +631,6 @@ async function loadStats() {
           <strong>Tygodnie</strong>
         </div>
       `
-      // Generate all weeks that touch this month
       const first = new Date(year, i, 1)
       const last = new Date(year, i + 1, 0)
       const weeks = new Set()
@@ -621,9 +653,14 @@ async function loadStats() {
       })
     }
     html += `</div>`
-  })
+  }
 
   document.getElementById('stats-content').innerHTML = html
+}
+
+function setStatsYear(y) {
+  window.statsYear = y
+  loadStats()
 }
 
 function toggleMonthView(i) {
