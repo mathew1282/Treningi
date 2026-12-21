@@ -383,7 +383,7 @@ async function loadStats() {
   const treTotal = all.filter(t=>t.type==='tre').length
   const clubFee = (indTotal + grpTotal) * 30
   let yearTabs = [currentYear, currentYear+1].filter(y=>y>=2026).map(y=>`<button class="btn ${y===year?'btn-primary':'btn-secondary'}" onclick="setStatsYear(${y})">${y}</button>`).join(' ')
-  let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p>Treningi: ${all.length} | Ind: ${indTotal} | Grupa: ${grpTotal} | FH: ${fhTotal} | TRE: ${treTotal}</p><p>Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney - clubFee).toFixed(0)} zł</p></div>`
+  let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p class="stats-line">Treningi: ${all.length} | Ind: ${indTotal} | Grupa: ${grpTotal} | FH: ${fhTotal} | TRE: ${treTotal}</p><p class="stats-line">Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney - clubFee).toFixed(0)} zł</p></div>`
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
   window.monthViews = window.monthViews || {}
   let maxMonth = year===currentYear ? currentMonth : (year>currentYear ? -1 : 11)
@@ -398,7 +398,7 @@ async function loadStats() {
     })
     html += `<div class="stats-box">`
     if (view==='month') {
-      html += `<div style="display:flex;justify-content:space-between;align-items:flex-start"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:3px"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="showCalculations(${i})">Obliczenia</button></div></div><p style="margin:0">Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh} | TRE: ${m.tre}</p><p style="margin:0">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p><p class="muted" style="margin:2px 0 0">Najwięcej treningów: ${topCount.name} (${topCount.count})</p><p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(0)} zł)</p>`
+      html += `<div class="stats-header"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-secondary" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" onclick="showCalculations(${i})">Obliczenia</button></div></div><p class="stats-line">Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh} | TRE: ${m.tre}</p><p class="stats-line">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p><p class="muted">Najwięcej treningów: ${topCount.name} (${topCount.count})</p><p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(0)} zł)</p>`
     } else {
       html += `<div style="display:flex;justify-content:space-between"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">${months[i]}</button><strong>Tygodnie</strong></div>`
       const first = new Date(year,i,1), last = new Date(year,i+1,0)
