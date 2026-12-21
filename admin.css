@@ -69,18 +69,20 @@ input { width: 100%; padding: 10px; margin-bottom: 8px; border: none; border-rad
 .stats-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;   /* nazwa miesiąca na samej górze */
   margin-bottom: 0;
   padding: 0;
+  gap: 8px;
 }
 .stats-header strong {
   margin: 0;
   padding: 0;
   font-size: 16px;
   line-height: 1.2;
+  align-self: flex-start;
 }
 .stats-line {
-  margin: 0 !important;
+  margin: 1px 0 0 0 !important;
   padding: 0 !important;
   line-height: 1.25;
   font-size: 13.5px;
@@ -89,7 +91,7 @@ input { width: 100%; padding: 10px; margin-bottom: 8px; border: none; border-rad
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 8px 12px 10px;
+  padding: 6px 12px 8px;   /* mniejszy padding od góry */
   margin-bottom: 10px;
   box-shadow: 0 2px 6px rgba(0,0,0,0.15);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
