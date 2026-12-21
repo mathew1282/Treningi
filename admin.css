@@ -62,37 +62,4 @@ input, select { width: 100%; padding: 12px; margin-bottom: 10px; border: none; b
 .sort-type.active { border: 2px solid #ef4444; }
 
 @media (min-width: 768px) {
-  .view-section { max-width: 900px; padding: 30px 24px 120px; }
-  .bottom-nav { max-width: 900px; left: 50%; transform: translateX(-50%); border-radius: 16px 16px 0 0; }
-  .modal-box { max-width: 480px; }
-}
-.theme-toggle { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
-
-body.light .top-bar,
-body.light .bottom-nav,
-body.light .modal-box,
-body.light .client-card,
-body.light .training-card,
-body.light .stats-box,
-body.light .group-header {
-  background: var(--card) !important;
-  color: var(--text) !important;
-  border-color: var(--border) !important;
-}
-body.light input,
-body.light select {
-  background: var(--input) !important;
-  color: var(--text) !important;
-}
-body.light .muted { color: var(--muted) !important; }
-body.light .client-tile { background: #f0f0f0; border-color: #ddd; color: #111; }
-body.light .client-tile.selected { border: 2px solid #ef4444 !important; background: #fff5f5 !important; }
-body.light .month-tile { background: #f0f0f0; border-color: #ddd; color: #111; }
-body.light .nav-item { color: #666; }
-body.light .nav-item.active { color: #e11d48; }
-
-body:not(.light) .top-bar,
-body:not(.light) .bottom-nav,
-body:not(.light) .modal-box,
-body:not(.light) .client-card,
-body:not(.light)
+  .view-section
