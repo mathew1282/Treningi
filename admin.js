@@ -403,7 +403,19 @@ async function loadStats() {
     })
     html += `<div class="stats-box">`
     if (view==='month') {
-      html += `<div class="stats-header"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-secondary" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" onclick="showCalculations(${i})">Obliczenia</button></div></div><p class="stats-line"><span class="color-ind">Ind: ${m.ind}</span> | <span class="color-grupa">Grupa: ${m.grp}</span> | <span class="color-fh">FH: ${m.fh}</span> | <span class="color-tre">TRE: ${m.tre}</span></p><p class="stats-line">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p><p class="muted">Najwięcej treningów: ${topCount.name} (${topCount.count})</p><p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(0)} zł)</p>`
+      html += `<div class="stats-header">
+        <div>
+          <strong>${months[i]}</strong>
+          <p class="stats-line"><span class="color-ind">Ind: ${m.ind}</span> | <span class="color-grupa">Grupa: ${m.grp}</span> | <span class="color-fh">FH: ${m.fh}</span> | <span class="color-tre">TRE: ${m.tre}</span></p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <button class="btn btn-secondary" onclick="toggleMonthView(${i})">Tygodnie</button>
+          <button class="btn btn-secondary" onclick="showCalculations(${i})">Obliczenia</button>
+        </div>
+      </div>
+      <p class="stats-line">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p>
+      <p class="muted">Najwięcej treningów: ${topCount.name} (${topCount.count})</p>
+      <p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(0)} zł)</p>`
     } else {
       html += `<div style="display:flex;justify-content:space-between"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">${months[i]}</button><strong>Tygodnie</strong></div>`
       const first = new Date(year,i,1), last = new Date(year,i+1,0)
