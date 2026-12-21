@@ -80,7 +80,15 @@ async function renderClientTrainings(id, groupPaid = false) {
 
   const { data: pkg } = await supabase.from('packages').select('*').eq('client_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle()
 
-  let stats = `<p>Wszystkie treningi: <strong>${total}</strong></p>`
+  // Current month sum
+  const now = new Date()
+  const mStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
+  const mEnd = new Date(now.getFullYear(), now.getMonth()+1, 0, 23, 59, 59).toISOString()
+  const monthParts = (trainings||[]).filter(t => t.trainings.training_date >= mStart && t.trainings.training_date <= mEnd)
+  const monthSum = monthParts.reduce((s,t) => s + (t.amount||0), 0)
+
+  let stats = `<p>Wszystkie treningi: <strong>${total}</strong></p>
+  <p>Ten miesiąc: <strong>${monthSum.toFixed(0)} zł</strong></p>`
   if (pkg && pkg.entries_left > 0) {
     stats += `<p style="color:#4ade80;margin-top:6px;">Karnet: ${pkg.entries_left} / ${pkg.entries_total}</p>`
   } else if (toPay > 0) {
@@ -90,24 +98,10 @@ async function renderClientTrainings(id, groupPaid = false) {
   }
   document.getElementById('detail-stats').innerHTML = stats
 
-  // Historia płatności
-  const { data: paidHistory } = await supabase.from('training_participants')
-    .select('amount, trainings(training_date)')
-    .eq('client_id', id)
-    .eq('paid', true)
-    .order('trainings(training_date)', { ascending: false })
-    .limit(8)
-
-  let historyHtml = ''
-  if (paidHistory && paidHistory.length) {
-    historyHtml = '<div style="margin-top:14px;"><strong>Ostatnie płatności</strong><div style="margin-top:6px;">'
-    historyHtml += paidHistory.map(p => {
-      const d = new Date(p.trainings.training_date)
-      return `<div class="muted" style="font-size:13px;padding:3px 0;">${d.toLocaleDateString('pl-PL')} – ${p.amount} zł</div>`
-    }).join('')
-    historyHtml += '</div></div>'
-  }
-  document.getElementById('detail-stats').innerHTML += historyHtml
+  document.getElementById('detail-stats').innerHTML += `
+    <button class="btn btn-secondary" style="margin-top:10px;" onclick="togglePaymentHistory('${id}')">Historia płatności</button>
+    <div id="payment-history" style="display:none;margin-top:8px;"></div>
+  `
 
   const tList = document.getElementById('client-trainings')
   if (!trainings?.length) {
@@ -275,19 +269,10 @@ function clearSort() {
   loadTrainings()
 }
 
-let showAllTrainings = false
-
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
   const header = document.querySelector('#view-treningi .btn-secondary[onclick="openSortModal()"]')
-  if (header && !document.getElementById('historia-btn')) {
-    const hist = document.createElement('button')
-    hist.id = 'historia-btn'
-    hist.className = 'btn btn-secondary'
-    hist.textContent = showAllTrainings ? 'Bieżący miesiąc' : 'Historia'
-    hist.onclick = () => { showAllTrainings = !showAllTrainings; filters.from = null; filters.to = null; loadTrainings() }
-    header.parentNode.insertBefore(hist, header)
-  }
+  
   if (header) {
     let clearBtn = document.getElementById('clear-sort-btn')
     const hasFilter = filters.from || filters.to || filters.clients.size || filters.types.size
@@ -304,11 +289,12 @@ async function loadTrainings() {
     }
   }
 
-  // Default: only current month unless Historia
-  if (!showAllTrainings && !filters.from && !filters.to) {
+  // Always default to current month if no custom filter
+  if (!filters.from && !filters.to) {
     const now = new Date()
-    filters.from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0,10)
-    filters.to = new Date(now.getFullYear(), now.getMonth()+1, 0).toISOString().slice(0,10)
+    const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0,10)
+    const to = new Date(now.getFullYear(), now.getMonth()+1, 0).toISOString().slice(0,10)
+    query = query.gte('training_date', from).lte('training_date', to + 'T23:59:59')
   }
 
   let query = supabase.from('trainings')
@@ -575,7 +561,7 @@ async function loadStats() {
 
   // Year tabs
   let yearTabs = ''
-  const years = [currentYear - 1, currentYear, currentYear + 1].filter(y => y >= 2025)
+  const years = [currentYear, currentYear + 1].filter(y => y >= 2026)
   years.forEach(y => {
     yearTabs += `<button class="btn ${y===year?'btn-primary':'btn-secondary'}" style="padding:6px 12px;margin-right:6px;" onclick="setStatsYear(${y})">${y}</button>`
   })
@@ -596,8 +582,10 @@ async function loadStats() {
   window.monthViews = window.monthViews || {}
 
   // Show only up to current month (if viewing current year), newest first
-  const maxMonth = (year === currentYear) ? currentMonth : 11
-  for (let i = maxMonth; i >= 0; i--) {
+  let maxMonth = (year === currentYear) ? currentMonth : 11
+  let minMonth = 0
+  if (year === 2026) minMonth = 10 // only November (10) and December (11)
+  for (let i = maxMonth; i >= minMonth; i--) {
     const m = byMonth[i]
     const view = window.monthViews[i] || 'month'
     const mNet = m.money - ((m.ind + m.grp) * 30)
@@ -712,4 +700,23 @@ function getWeekNumber(d) {
   date.setUTCDate(date.getUTCDate() + 4 - dayNum)
   const yearStart = new Date(Date.UTC(date.getUTCFullYear(),0,1))
   return Math.ceil((((date - yearStart) / 86400000) + 1)/7)
+}
+
+async function togglePaymentHistory(clientId) {
+  const box = document.getElementById('payment-history')
+  if (box.style.display === 'block') { box.style.display = 'none'; return }
+  const { data } = await supabase.from('training_participants')
+    .select('amount, trainings(training_date)')
+    .eq('client_id', clientId)
+    .eq('paid', true)
+    .order('trainings(training_date)', { ascending: false })
+    .limit(15)
+  if (!data?.length) { box.innerHTML = '<p class="muted">Brak płatności</p>'; }
+  else {
+    box.innerHTML = data.map(p => {
+      const d = new Date(p.trainings.training_date)
+      return `<div class="muted" style="font-size:13px;padding:3px 0;">${d.toLocaleDateString('pl-PL')} – ${p.amount} zł</div>`
+    }).join('')
+  }
+  box.style.display = 'block'
 }
