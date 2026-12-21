@@ -162,7 +162,7 @@ async function saveTraining() {
     price = clientsCache.find(c=>c.id===selected[0])?.price_per_training || 0
   }
   if (trainingType === 'fh') price = 100
-  if (trainingType === 'tre' && !price) price = 80
+  if (trainingType === 'tre') price = price || 80
 
   if (editingTrainingId) {
     await supabase.from('training_participants').delete().eq('training_id', editingTrainingId)
@@ -210,9 +210,9 @@ async function loadTrainings() {
 
   list.innerHTML = filtered.length ? filtered.map(t => {
     const d = new Date(t.training_date)
-    const names = t.training_participants?.map(p=>p.profiles?.full_name).join(', ') || t.type.toUpperCase()
+    const names = t.training_participants?.map(p=>p.profiles?.full_name).join(', ') || (t.type === 'tre' ? 'TRE' : t.type.toUpperCase())
     return `<div class="training-card" style="display:flex;justify-content:space-between;align-items:center">
-      <div><strong>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</strong> – ${t.type}<br><span class="muted">${names}</span></div>
+      <div><strong>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</strong> – ${t.type === 'tre' ? 'TRE' : t.type}<br><span class="muted">${names}</span></div>
       ${deleteMode ? `<div><button class="btn btn-secondary" style="padding:4px 8px;margin-right:4px" onclick="editTraining('${t.id}')">Edytuj</button><button class="btn btn-secondary" style="background:#ef4444;padding:4px 8px" onclick="deleteTraining('${t.id}')">×</button></div>` : ''}
     </div>`
   }).join('') : '<p class="muted">Brak treningów w tym miesiącu</p>'
