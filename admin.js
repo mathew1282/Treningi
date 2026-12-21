@@ -289,20 +289,20 @@ async function loadTrainings() {
     }
   }
 
-  // Always default to current month if no custom filter
+  let query = supabase.from('trainings')
+    .select('*, training_participants(client_id, amount, paid, profiles(full_name))')
+    .order('training_date', { ascending: false })
+
+  // Default to current month if no custom date filter
   if (!filters.from && !filters.to) {
     const now = new Date()
     const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0,10)
     const to = new Date(now.getFullYear(), now.getMonth()+1, 0).toISOString().slice(0,10)
     query = query.gte('training_date', from).lte('training_date', to + 'T23:59:59')
+  } else {
+    if (filters.from) query = query.gte('training_date', filters.from)
+    if (filters.to) query = query.lte('training_date', filters.to + 'T23:59:59')
   }
-
-  let query = supabase.from('trainings')
-    .select('*, training_participants(client_id, amount, paid, profiles(full_name))')
-    .order('training_date', { ascending: false })
-
-  if (filters.from) query = query.gte('training_date', filters.from)
-  if (filters.to) query = query.lte('training_date', filters.to + 'T23:59:59')
   if (filters.types.size) query = query.in('type', [...filters.types])
 
   const { data } = await query
@@ -582,9 +582,14 @@ async function loadStats() {
   window.monthViews = window.monthViews || {}
 
   // Show only up to current month (if viewing current year), newest first
-  let maxMonth = (year === currentYear) ? currentMonth : 11
+  let maxMonth = 11
   let minMonth = 0
-  if (year === 2026) minMonth = 10 // only November (10) and December (11)
+  if (year === currentYear) {
+    maxMonth = currentMonth
+  } else if (year > currentYear) {
+    maxMonth = -1 // hide all future months
+  }
+  if (year === 2026) minMonth = 10 // only Nov + Dec
   for (let i = maxMonth; i >= minMonth; i--) {
     const m = byMonth[i]
     const view = window.monthViews[i] || 'month'
