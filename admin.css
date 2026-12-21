@@ -36,13 +36,13 @@ input { width: 100%; padding: 10px; margin-bottom: 8px; border: none; border-rad
 .client-card .debt-amount { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #facc15; font-weight: 700; font-size: 14px; }
 .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; align-items: center; justify-content: center; }
 .modal.open { display: flex; }
-.modal-box { background: var(--card); padding: 16px; border-radius: 12px; width: 90%; max-width: 380px; max-height: 90vh; overflow: auto; }
+.modal-box { background: var(--card); padding: 16px; border-radius: 12px; width: 90%; max-width: 420px; max-height: 90vh; overflow: auto; }
 .tiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .client-tile { background: var(--input); border: 2px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; font-size: 12px; cursor: pointer; min-width: 80px; }
 .client-tile.selected { border-color: #ef4444 !important; }
-.stats-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; }
-.stats-box p { margin: 0; line-height: 1.2; }
-.stats-box strong { display: block; margin-bottom: 2px; }
+.stats-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; }
+.stats-box strong { display: block; margin: 0 0 1px 0; line-height: 1.2; }
+.stats-box p { margin: 0; line-height: 1.25; }
 .paid { color: #4ade80; }
 .unpaid { color: #f87171; }
 .theme-toggle { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
