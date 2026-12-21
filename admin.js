@@ -205,9 +205,17 @@ async function loadTrainings() {
   const list = document.getElementById('trainings-list')
   const now = new Date()
 
+  // Helper: data lokalna w formacie YYYY-MM-DD (bez przesunięcia UTC)
+  const toLocalDate = (d) => {
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+    return `${y}-${m}-${day}`
+  }
+
   // Domyślnie: tylko bieżący miesiąc
-  let from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
-  let to = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10)
+  let from = toLocalDate(new Date(now.getFullYear(), now.getMonth(), 1))
+  let to = toLocalDate(new Date(now.getFullYear(), now.getMonth() + 1, 0))
 
   // Jeśli użytkownik ustawił filtry w sortowaniu – użyj ich
   if (filters.from) from = filters.from
@@ -248,11 +256,12 @@ async function openSortModal() {
   openModal('modal-sort')
 }
 function selectMonth(ym) {
-  const [y,m] = ym.split('-').map(Number)
-  const from = new Date(y,m-1,1); const to = new Date(y,m,0)
-  const pad = n => String(n).padStart(2,'0')
-  document.getElementById('sort-from').value = `${from.getFullYear()}-${pad(from.getMonth()+1)}-${pad(from.getDate())}`
-  document.getElementById('sort-to').value = `${to.getFullYear()}-${pad(to.getMonth()+1)}-${pad(to.getDate())}`
+  const [y, m] = ym.split('-').map(Number)
+  const fromDate = new Date(y, m - 1, 1)
+  const toDate = new Date(y, m, 0)
+  const pad = n => String(n).padStart(2, '0')
+  document.getElementById('sort-from').value = `${fromDate.getFullYear()}-${pad(fromDate.getMonth() + 1)}-${pad(fromDate.getDate())}`
+  document.getElementById('sort-to').value = `${toDate.getFullYear()}-${pad(toDate.getMonth() + 1)}-${pad(toDate.getDate())}`
 }
 function toggleSortClient(id) { filters.clients.has(id)?filters.clients.delete(id):filters.clients.add(id); openSortModal() }
 function applySort() {
