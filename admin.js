@@ -51,8 +51,11 @@ async function loadClients() {
   const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
   clientsCache = data || []
   if (!data?.length) { list.innerHTML = '<p class="muted">Brak klientów</p>'; return }
+  // Check debts
+  const { data: unpaid } = await supabase.from('training_participants').select('client_id').eq('paid', false)
+  const debtIds = new Set((unpaid||[]).map(u => u.client_id))
   list.innerHTML = data.map(c => `
-    <div class="client-card" onclick="openClient('${c.id}')">
+    <div class="client-card ${debtIds.has(c.id)?'has-debt':''}" onclick="openClient('${c.id}')">
       <strong>${c.full_name}</strong>
       <p class="muted" style="margin-top:4px;">${c.price_per_training||0} zł / trening</p>
     </div>
@@ -606,7 +609,10 @@ async function loadStats() {
       html += `
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:17px;">${months[i]}</strong>
-          <button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="toggleMonthView(${i})">Tygodnie</button>
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="toggleMonthView(${i})">Tygodnie</button>
+            <button class="btn btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="showCalculations(${i})">Obliczenia</button>
+          </div>
         </div>
         <div style="display:flex;gap:12px;margin:8px 0;flex-wrap:wrap;">
           <span style="color:#60a5fa;">Ind: <strong>${m.ind}</strong></span>
@@ -724,4 +730,70 @@ async function togglePaymentHistory(clientId) {
     }).join('')
   }
   box.style.display = 'block'
+}
+
+async function showCalculations(monthIndex) {
+  const year = window.statsYear || new Date().getFullYear()
+  const start = new Date(year, monthIndex, 1).toISOString()
+  const end = new Date(year, monthIndex + 1, 0, 23, 59, 59).toISOString()
+  const { data } = await supabase.from('training_participants')
+    .select('amount, trainings(training_date, type), profiles(full_name)')
+    .gte('trainings.training_date', start)
+    .lte('trainings.training_date', end)
+    .order('trainings(training_date)')
+
+  const rows = data || []
+  let totalNet = 0, totalHall = 0, totalAmount = 0
+  let html = `<div class="stats-box"><strong>Obliczenia – ${['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'][monthIndex]}</strong>
+    <table style="width:100%;font-size:13px;margin-top:10px;border-collapse:collapse;">
+    <tr style="border-bottom:1px solid var(--border);"><th>Klient</th><th>Data</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
+  rows.forEach(r => {
+    const amount = r.amount || 0
+    const hall = (r.trainings?.type === 'fh') ? 0 : 30
+    const net = amount - hall
+    totalAmount += amount
+    totalHall += hall
+    totalNet += net
+    const d = new Date(r.trainings.training_date)
+    html += `<tr style="border-bottom:1px solid #333;">
+      <td>${r.profiles?.full_name||''}</td>
+      <td>${d.toLocaleDateString('pl-PL')}</td>
+      <td>${amount}</td>
+      <td>${hall}</td>
+      <td>${net}</td>
+    </tr>`
+  })
+  html += `<tr style="font-weight:bold;"><td colspan="2">SUMA</td><td>${totalAmount.toFixed(0)}</td><td>${totalHall.toFixed(0)}</td><td>${totalNet.toFixed(0)}</td></tr>
+    </table>
+    <button class="btn btn-secondary" style="margin-top:8px;" onclick="sortCalcByClient(${monthIndex})">Sortuj po kliencie</button>
+    <div id="calc-sorted"></div>
+  </div>`
+  document.getElementById('stats-content').innerHTML = html
+}
+
+async function sortCalcByClient(monthIndex) {
+  const year = window.statsYear || new Date().getFullYear()
+  const start = new Date(year, monthIndex, 1).toISOString()
+  const end = new Date(year, monthIndex + 1, 0, 23, 59, 59).toISOString()
+  const { data } = await supabase.from('training_participants')
+    .select('amount, trainings(type), profiles(full_name)')
+    .gte('trainings.training_date', start)
+    .lte('trainings.training_date', end)
+
+  const byClient = {}
+  ;(data||[]).forEach(r => {
+    const name = r.profiles?.full_name || '?'
+    if (!byClient[name]) byClient[name] = { count:0, amount:0, hall:0 }
+    byClient[name].count++
+    byClient[name].amount += r.amount || 0
+    if (r.trainings?.type !== 'fh') byClient[name].hall += 30
+  })
+  let html = `<table style="width:100%;font-size:13px;margin-top:10px;border-collapse:collapse;">
+    <tr style="border-bottom:1px solid var(--border);"><th>Klient</th><th>Ilość</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
+  Object.entries(byClient).forEach(([name, v]) => {
+    const net = v.amount - v.hall
+    html += `<tr><td>${name}</td><td>${v.count}</td><td>${v.amount}</td><td>${v.hall}</td><td>${net}</td></tr>`
+  })
+  html += '</table>'
+  document.getElementById('calc-sorted').innerHTML = html
 }
