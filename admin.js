@@ -302,28 +302,42 @@ async function loadStats() {
   const currentMonth = now.getMonth()
   window.statsYear = window.statsYear || currentYear
   const year = window.statsYear
-  const { data: trainings } = await supabase.from('trainings').select('id, type, total_price, training_date, training_participants(client_id, amount, paid, profiles(full_name))').gte('training_date', year+'-01-01').lte('training_date', year+'-12-31T23:59:59')
-  const all = trainings||[]
-  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,tre:0,money:0,weeks:{}}))
+  const { data: trainings } = await supabase.from('trainings')
+    .select('id, type, total_price, training_date, training_participants(client_id, amount, paid, profiles(full_name))')
+    .gte('training_date', year+'-01-01')
+    .lte('training_date', year+'-12-31T23:59:59')
+  const all = trainings || []
+  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,tre:0,money:0,weeks:{},clients:{}}))
   all.forEach(t => {
-    const d = new Date(t.training_date); const m = d.getMonth()
-    byMonth[m].money += t.total_price||0
+    const d = new Date(t.training_date)
+    const m = d.getMonth()
+    byMonth[m].money += t.total_price || 0
     if (t.type==='indywidualny') byMonth[m].ind++
     else if (t.type==='grupa') byMonth[m].grp++
     else if (t.type==='fh') byMonth[m].fh++
     else if (t.type==='tre') byMonth[m].tre++
     const wn = getWeekNumber(d)
     if (!byMonth[m].weeks[wn]) byMonth[m].weeks[wn] = {ind:0,grp:0,fh:0,tre:0,money:0}
-    byMonth[m].weeks[wn].money += t.total_price||0
+    byMonth[m].weeks[wn].money += t.total_price || 0
+    if (t.type==='indywidualny') byMonth[m].weeks[wn].ind++
+    else if (t.type==='grupa') byMonth[m].weeks[wn].grp++
+    else if (t.type==='fh') byMonth[m].weeks[wn].fh++
+    else if (t.type==='tre') byMonth[m].weeks[wn].tre++
+    ;(t.training_participants||[]).forEach(p => {
+      if (!p.client_id) return
+      if (!byMonth[m].clients[p.client_id]) byMonth[m].clients[p.client_id] = {name:p.profiles?.full_name||'?',count:0,paid:0}
+      byMonth[m].clients[p.client_id].count++
+      if (p.paid) byMonth[m].clients[p.client_id].paid += p.amount || 0
+    })
   })
   const totalMoney = all.reduce((s,t)=>s+(t.total_price||0),0)
   const indTotal = all.filter(t=>t.type==='indywidualny').length
   const grpTotal = all.filter(t=>t.type==='grupa').length
   const fhTotal = all.filter(t=>t.type==='fh').length
   const treTotal = all.filter(t=>t.type==='tre').length
-  const clubFee = (indTotal+grpTotal)*30
+  const clubFee = (indTotal + grpTotal) * 30
   let yearTabs = [currentYear, currentYear+1].filter(y=>y>=2026).map(y=>`<button class="btn ${y===year?'btn-primary':'btn-secondary'}" onclick="setStatsYear(${y})">${y}</button>`).join(' ')
-  let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p>Treningi: ${all.length} | Ind: ${indTotal} | Grupa: ${grpTotal} | FH: ${fhTotal} | TRE: ${treTotal}</p><p>Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney-clubFee).toFixed(0)} zł</p></div>`
+  let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p>Treningi: ${all.length} | Ind: ${indTotal} | Grupa: ${grpTotal} | FH: ${fhTotal} | TRE: ${treTotal}</p><p>Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney - clubFee).toFixed(0)} zł</p></div>`
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
   window.monthViews = window.monthViews || {}
   let maxMonth = year===currentYear ? currentMonth : (year>currentYear ? -1 : 11)
@@ -331,22 +345,28 @@ async function loadStats() {
   for (let i = maxMonth; i >= minMonth; i--) {
     const m = byMonth[i]
     const view = window.monthViews[i]||'month'
+    let topCount = {name:'-',count:0}, topPaid = {name:'-',paid:0}
+    Object.values(m.clients).forEach(c => {
+      if (c.count > topCount.count) topCount = c
+      if (c.paid > topPaid.paid) topPaid = c
+    })
     html += `<div class="stats-box">`
     if (view==='month') {
-      html += `<div style="display:flex;justify-content:space-between;align-items:flex-start"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:3px"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="showCalculations(${i})">Obliczenia</button></div></div><p style="margin:0">Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh} | TRE: ${m.tre}</p><p style="margin:0">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p>`
+      html += `<div style="display:flex;justify-content:space-between;align-items:flex-start"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:3px"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="showCalculations(${i})">Obliczenia</button></div></div><p style="margin:0">Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh} | TRE: ${m.tre}</p><p style="margin:0">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p><p class="muted" style="margin:2px 0 0">Najwięcej treningów: ${topCount.name} (${topCount.count})</p><p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(0)} zł)</p>`
     } else {
       html += `<div style="display:flex;justify-content:space-between"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">${months[i]}</button><strong>Tygodnie</strong></div>`
       const first = new Date(year,i,1), last = new Date(year,i+1,0)
       const weeks = new Set(); for (let d=new Date(first); d<=last; d.setDate(d.getDate()+1)) weeks.add(getWeekNumber(d))
       ;[...weeks].sort((a,b)=>a-b).forEach(wn => {
-        const w = m.weeks[wn]||{money:0}
-        html += `<div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px"><strong>Tydzień ${wn}</strong><p>${w.money.toFixed(0)} zł</p></div>`
+        const w = m.weeks[wn]||{ind:0,grp:0,fh:0,tre:0,money:0}
+        html += `<div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px"><strong>Tydzień ${wn}</strong><p style="margin:0">Ind:${w.ind} Grupa:${w.grp} FH:${w.fh} TRE:${w.tre} • ${w.money.toFixed(0)} zł</p></div>`
       })
     }
     html += `</div>`
   }
   document.getElementById('stats-content').innerHTML = html
 }
+
 function setStatsYear(y) { window.statsYear = y; loadStats() }
 function toggleMonthView(i) { window.monthViews = window.monthViews||{}; window.monthViews[i] = window.monthViews[i]==='weeks'?'month':'weeks'; loadStats() }
 
