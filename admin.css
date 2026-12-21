@@ -111,3 +111,7 @@ body:not(.light) .client-tile { background: #222; border-color: #333; color: #ff
 body:not(.light) .month-tile { background: #222; border-color: #444; color: #fff; }
 body:not(.light) .nav-item { color: #777; }
 body:not(.light) .nav-item.active { color: #e11d48; }
+
+.client-card.has-debt {
+  background: linear-gradient(135deg, #ef4444 50%, var(--card) 50%) !important;
+}
