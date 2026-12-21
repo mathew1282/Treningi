@@ -10,6 +10,20 @@ let deleteMode = false
 let filters = { from: null, to: null, clients: new Set(), types: new Set() }
 let editingTrainingId = null
 
+// Helper: formatuj datę lokalnie (bez przesunięcia UTC)
+function toLocalDate(d) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+function toLocalDateTime(d) {
+  const date = toLocalDate(d)
+  const h = String(d.getHours()).padStart(2, '0')
+  const min = String(d.getMinutes()).padStart(2, '0')
+  return `${date}T${h}:${min}`
+}
+
 function showView(id, el) {
   document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
   document.getElementById(id).classList.add('active')
@@ -84,8 +98,8 @@ async function renderClientTrainings(id) {
   const unpaid = (trainings||[]).filter(t => !t.paid)
   const toPay = unpaid.reduce((s,t)=>s+(t.amount||0),0)
   const now = new Date()
-  const mStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
-  const mEnd = new Date(now.getFullYear(), now.getMonth()+1, 0, 23,59,59).toISOString()
+  const mStart = toLocalDate(new Date(now.getFullYear(), now.getMonth(), 1))
+  const mEnd = toLocalDate(new Date(now.getFullYear(), now.getMonth()+1, 0)) + 'T23:59:59'
   const monthSum = (trainings||[]).filter(t => t.trainings.training_date >= mStart && t.trainings.training_date <= mEnd)
     .reduce((s,t)=>s+(t.amount||0),0)
   const { data: pkg } = await supabase.from('packages').select('*').eq('client_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle()
@@ -144,7 +158,7 @@ async function openAddTraining() {
   const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
   clientsCache = data||[]; selectedClients.clear()
   const now = new Date(); now.setMinutes(Math.ceil(now.getMinutes()/5)*5)
-  document.getElementById('training-date').value = now.toISOString().slice(0,16)
+  document.getElementById('training-date').value = toLocalDateTime(now)
   setType('indywidualny'); openModal('modal-training')
 }
 
@@ -158,7 +172,8 @@ async function editTraining(id) {
   selectedClients = new Set((tr.training_participants||[]).map(p => p.client_id))
   setType(tr.type)
   document.getElementById('training-price').value = tr.total_price
-  document.getElementById('training-date').value = tr.training_date.slice(0,16)
+  // Upewnij się, że format pasuje do input datetime-local (YYYY-MM-DDTHH:MM)
+  document.getElementById('training-date').value = (tr.training_date || '').replace(' ', 'T').slice(0, 16)
   openModal('modal-training')
 }
 
@@ -403,8 +418,8 @@ function toggleMonthView(i) { window.monthViews = window.monthViews||{}; window.
 
 async function showCalculations(monthIndex) {
   const year = window.statsYear || new Date().getFullYear()
-  const start = new Date(year, monthIndex, 1).toISOString()
-  const end = new Date(year, monthIndex+1, 0, 23,59,59).toISOString()
+  const start = toLocalDate(new Date(year, monthIndex, 1))
+  const end = toLocalDate(new Date(year, monthIndex + 1, 0)) + 'T23:59:59'
   const { data: trainings } = await supabase.from('trainings').select('training_date, type, total_price, training_participants(amount, profiles(full_name))').gte('training_date', start).lte('training_date', end).order('training_date')
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
   let html = `<div class="stats-box"><strong>Obliczenia – ${months[monthIndex]}</strong>
@@ -441,8 +456,8 @@ async function showCalculations(monthIndex) {
 
 async function sortCalcByClient(monthIndex) {
   const year = window.statsYear || new Date().getFullYear()
-  const start = new Date(year, monthIndex, 1).toISOString()
-  const end = new Date(year, monthIndex + 1, 0, 23, 59, 59).toISOString()
+  const start = toLocalDate(new Date(year, monthIndex, 1))
+  const end = toLocalDate(new Date(year, monthIndex + 1, 0)) + 'T23:59:59'
   const { data: trainings } = await supabase.from('trainings').select('type, training_participants(amount, profiles(full_name))').gte('training_date', start).lte('training_date', end)
   const byClient = {}
   ;(trainings || []).forEach(t => {
