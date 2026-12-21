@@ -46,7 +46,18 @@ async function loadClients() {
   const debtMap = {}
   ;(unpaid||[]).forEach(u => { if (u.client_id) debtMap[u.client_id] = (debtMap[u.client_id]||0) + (u.amount||0) })
   if (!data?.length) { list.innerHTML = '<p class="muted">Brak klientów</p>'; return }
-  list.innerHTML = data.map(c => {
+
+  // Sortuj: najpierw osoby z zaległościami (malejąco po kwocie), potem pozostałe alfabetycznie
+  const sorted = [...data].sort((a, b) => {
+    const debtA = debtMap[a.id] || 0
+    const debtB = debtMap[b.id] || 0
+    if (debtA > 0 && debtB > 0) return debtB - debtA  // większe zaległości wyżej
+    if (debtA > 0 && debtB === 0) return -1
+    if (debtA === 0 && debtB > 0) return 1
+    return (a.full_name || '').localeCompare(b.full_name || '', 'pl')
+  })
+
+  list.innerHTML = sorted.map(c => {
     const debt = debtMap[c.id] || 0
     return `<div class="client-card ${debt>0?'has-debt':''}" onclick="openClient('${c.id}')">
       <strong>${c.full_name}</strong>
@@ -428,15 +439,65 @@ async function sortCalcByClient(monthIndex) {
       byClient[name].hall += hallEach
     })
   })
-  let html = `<table style="width:100%;font-size:12px;margin-top:10px;border-collapse:collapse;"><tr style="border-bottom:1px solid var(--border);"><th>Klient</th><th>Ilość</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
-  let sumC=0, sumA=0, sumH=0, sumN=0
-  Object.entries(byClient).forEach(([name, v]) => {
-    const net = v.amount - v.hall
-    sumC += v.count; sumA += v.amount; sumH += v.hall; sumN += net
-    html += `<tr><td>${name}</td><td>${v.count}</td><td>${v.amount.toFixed(0)}</td><td>${v.hall.toFixed(0)}</td><td>${net.toFixed(0)}</td></tr>`
-  })
-  html += `<tr style="font-weight:bold;border-top:1px solid var(--border);"><td>SUMA</td><td>${sumC}</td><td>${sumA.toFixed(0)}</td><td>${sumH.toFixed(0)}</td><td>${sumN.toFixed(0)}</td></tr></table>`
-  document.getElementById('calc-sorted').innerHTML = html
+
+  // Przygotuj dane do sortowania
+  const rows = Object.entries(byClient).map(([name, v]) => ({
+    name,
+    count: v.count,
+    amount: v.amount,
+    hall: v.hall,
+    netto: v.amount - v.hall
+  }))
+
+  // Stan sortowania (przechowywany globalnie dla tego widoku)
+  if (!window.calcSortState) window.calcSortState = { col: null, dir: 1 }
+  const state = window.calcSortState
+
+  function renderTable() {
+    let sorted = [...rows]
+    if (state.col) {
+      sorted.sort((a, b) => {
+        let va = a[state.col], vb = b[state.col]
+        if (state.col === 'name') {
+          return state.dir * va.localeCompare(vb, 'pl')
+        }
+        return state.dir * (vb - va)  // liczby: od największej do najmniejszej przy dir=1
+      })
+    }
+
+    let sumC=0, sumA=0, sumH=0, sumN=0
+    const arrow = (col) => state.col === col ? (state.dir > 0 ? ' ↓' : ' ↑') : ''
+    let html = `<table id="client-summary-table" style="width:100%;font-size:12px;margin-top:10px;border-collapse:collapse;">
+      <tr style="border-bottom:1px solid var(--border);cursor:pointer;">
+        <th onclick="toggleCalcSort('name')">Klient${arrow('name')}</th>
+        <th onclick="toggleCalcSort('count')">Ilość${arrow('count')}</th>
+        <th onclick="toggleCalcSort('amount')">Kwota${arrow('amount')}</th>
+        <th onclick="toggleCalcSort('hall')">Sala${arrow('hall')}</th>
+        <th onclick="toggleCalcSort('netto')">Netto${arrow('netto')}</th>
+      </tr>`
+
+    sorted.forEach(r => {
+      sumC += r.count; sumA += r.amount; sumH += r.hall; sumN += r.netto
+      html += `<tr><td>${r.name}</td><td>${r.count}</td><td>${r.amount.toFixed(0)}</td><td>${r.hall.toFixed(0)}</td><td>${r.netto.toFixed(0)}</td></tr>`
+    })
+    html += `<tr style="font-weight:bold;border-top:1px solid var(--border);"><td>SUMA</td><td>${sumC}</td><td>${sumA.toFixed(0)}</td><td>${sumH.toFixed(0)}</td><td>${sumN.toFixed(0)}</td></tr></table>`
+    document.getElementById('calc-sorted').innerHTML = html
+  }
+
+  // Funkcja globalna do przełączania sortowania
+  window.toggleCalcSort = function(col) {
+    if (state.col === col) {
+      // Drugie kliknięcie tej samej kolumny → usuń sortowanie
+      state.col = null
+      state.dir = 1
+    } else {
+      state.col = col
+      state.dir = 1  // zawsze najpierw malejąco (dla liczb) lub A-Z (dla nazwy)
+    }
+    renderTable()
+  }
+
+  renderTable()
 }
 
 async function logout() { await supabase.auth.signOut(); window.location.href = 'index.html' }
