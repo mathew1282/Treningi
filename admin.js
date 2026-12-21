@@ -738,46 +738,69 @@ async function showCalculations(monthIndex) {
   const end = new Date(year, monthIndex + 1, 0, 23, 59, 59).toISOString()
 
   const { data: trainings } = await supabase.from('trainings')
-    .select('id, training_date, type, training_participants(amount, profiles(full_name))')
+    .select('id, training_date, type, total_price, training_participants(amount, client_id, profiles(full_name))')
     .gte('training_date', start)
     .lte('training_date', end)
     .order('training_date')
 
-  const rows = []
+  const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
+  let html = `<div class="stats-box"><strong>Obliczenia – ${months[monthIndex]}</strong>`
+
+  // Normal trainings table
+  let totalNet = 0, totalHall = 0, totalAmount = 0
+  html += `<table style="width:100%;font-size:13px;margin-top:10px;border-collapse:collapse;">
+    <tr style="border-bottom:1px solid var(--border);"><th>Klient</th><th>Data</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
+
+  const fhRows = []
   ;(trainings || []).forEach(t => {
-    ;(t.training_participants || []).forEach(p => {
-      rows.push({
-        amount: p.amount,
-        trainings: { training_date: t.training_date, type: t.type },
-        profiles: p.profiles
-      })
+    const participants = t.training_participants || []
+    const isFH = t.type === 'fh'
+    const isGroup = t.type === 'grupa'
+    const hallPerPerson = isFH ? 0 : (isGroup ? 30 / Math.max(participants.length, 1) : 30)
+
+    if (isFH) {
+      fhRows.push(t)
+      return
+    }
+
+    participants.forEach(p => {
+      const amount = p.amount || 0
+      const hall = hallPerPerson
+      const net = amount - hall
+      totalAmount += amount
+      totalHall += hall
+      totalNet += net
+      const d = new Date(t.training_date)
+      html += `<tr style="border-bottom:1px solid #333;">
+        <td>${p.profiles?.full_name||''}</td>
+        <td>${d.toLocaleDateString('pl-PL')}</td>
+        <td>${amount.toFixed(0)}</td>
+        <td>${hall.toFixed(0)}</td>
+        <td>${net.toFixed(0)}</td>
+      </tr>`
     })
   })
-  let totalNet = 0, totalHall = 0, totalAmount = 0
-  let html = `<div class="stats-box"><strong>Obliczenia – ${['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'][monthIndex]}</strong>
-    <table style="width:100%;font-size:13px;margin-top:10px;border-collapse:collapse;">
-    <tr style="border-bottom:1px solid var(--border);"><th>Klient</th><th>Data</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
-  rows.forEach(r => {
-    const amount = r.amount || 0
-    const hall = (r.trainings?.type === 'fh') ? 0 : 30
-    const net = amount - hall
-    totalAmount += amount
-    totalHall += hall
-    totalNet += net
-    const d = new Date(r.trainings.training_date)
-    html += `<tr style="border-bottom:1px solid #333;">
-      <td>${r.profiles?.full_name||''}</td>
-      <td>${d.toLocaleDateString('pl-PL')}</td>
-      <td>${amount}</td>
-      <td>${hall}</td>
-      <td>${net}</td>
-    </tr>`
-  })
+
   html += `<tr style="font-weight:bold;"><td colspan="2">SUMA</td><td>${totalAmount.toFixed(0)}</td><td>${totalHall.toFixed(0)}</td><td>${totalNet.toFixed(0)}</td></tr>
-    </table>
-    <button class="btn btn-secondary" style="margin-top:8px;" onclick="sortCalcByClient(${monthIndex})">Sortuj po kliencie</button>
-    <div id="calc-sorted"></div>
-  </div>`
+    </table>`
+
+  // FH table
+  if (fhRows.length) {
+    let fhSum = 0
+    html += `<h4 style="margin-top:16px;">FH</h4>
+      <table style="width:100%;font-size:13px;border-collapse:collapse;">
+      <tr style="border-bottom:1px solid var(--border);"><th>Data</th><th>Kwota</th></tr>`
+    fhRows.forEach(t => {
+      fhSum += t.total_price || 0
+      const d = new Date(t.training_date)
+      html += `<tr><td>${d.toLocaleDateString('pl-PL')}</td><td>${(t.total_price||0).toFixed(0)}</td></tr>`
+    })
+    html += `<tr style="font-weight:bold;"><td>SUMA FH</td><td>${fhSum.toFixed(0)}</td></tr></table>`
+  }
+
+  html += `<button class="btn btn-secondary" style="margin-top:8px;" onclick="sortCalcByClient(${monthIndex})">Sortuj po kliencie</button>
+    <div id="calc-sorted"></div></div>`
+
   document.getElementById('stats-content').innerHTML = html
 }
 
