@@ -8,7 +8,7 @@ let clientsCache = []
 let selectedClients = new Set()
 let deleteMode = false
 let filters = { from: null, to: null, clients: new Set(), types: new Set() }
-let showAllClientsInSort = false
+let editingTrainingId = null
 
 function showView(id, el) {
   document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'))
@@ -65,7 +65,7 @@ async function openClient(id) {
   await renderClientTrainings(id)
 }
 
-async function renderClientTrainings(id, groupPaid=false) {
+async function renderClientTrainings(id) {
   const { data: trainings } = await supabase.from('training_participants')
     .select('*, trainings(training_date, type)').eq('client_id', id)
     .order('trainings(training_date)', {ascending:false})
@@ -101,92 +101,129 @@ async function togglePaymentHistory(id) {
 
 function setType(type) {
   trainingType = type
-  document.getElementById('btn-ind').className = type==='indywidualny'?'btn btn-primary':'btn btn-secondary'
-  document.getElementById('btn-group').className = type==='grupa'?'btn btn-primary':'btn btn-secondary'
-  document.getElementById('training-price').style.display = type==='grupa'?'block':'none'
-  if (type==='grupa') document.getElementById('training-price').value = 130
-  selectedClients.clear(); renderClientTiles()
+  ;['ind','group','fh','tre'].forEach(t => {
+    document.getElementById('btn-'+t).className = 'btn btn-secondary'
+  })
+  const map = {indywidualny:'ind', grupa:'group', fh:'fh', tre:'tre'}
+  document.getElementById('btn-'+map[type]).className = 'btn btn-primary'
+  const priceInput = document.getElementById('training-price')
+  priceInput.style.display = (type === 'grupa' || type === 'tre') ? 'block' : 'none'
+  if (type === 'grupa') priceInput.value = 130
+  if (type === 'fh') priceInput.value = 100
+  if (type === 'tre') priceInput.value = 80
+  selectedClients.clear()
+  renderClientTiles()
 }
+
 function renderClientTiles() {
-  document.getElementById('clients-tiles').innerHTML = clientsCache.map(c => `<div class="client-tile ${selectedClients.has(c.id)?'selected':''}" onclick="toggleClient('${c.id}')">${c.full_name}</div>`).join('')
+  const box = document.getElementById('clients-tiles')
+  if (trainingType === 'fh' || trainingType === 'tre') { box.innerHTML = ''; return }
+  box.innerHTML = clientsCache.map(c => `<div class="client-tile ${selectedClients.has(c.id)?'selected':''}" onclick="toggleClient('${c.id}')">${c.full_name}</div>`).join('')
 }
+
 function toggleClient(id) {
-  if (trainingType==='indywidualny') { selectedClients.clear(); selectedClients.add(id) }
+  if (trainingType === 'indywidualny') { selectedClients.clear(); selectedClients.add(id) }
   else selectedClients.has(id) ? selectedClients.delete(id) : selectedClients.add(id)
   renderClientTiles()
 }
+
 async function openAddTraining() {
+  editingTrainingId = null
+  document.getElementById('training-modal-title').textContent = 'Dodaj trening'
   const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
   clientsCache = data||[]; selectedClients.clear()
   const now = new Date(); now.setMinutes(Math.ceil(now.getMinutes()/5)*5)
   document.getElementById('training-date').value = now.toISOString().slice(0,16)
   setType('indywidualny'); openModal('modal-training')
 }
-function openAddFH() {
-  const now = new Date(); now.setMinutes(Math.ceil(now.getMinutes()/5)*5)
-  document.getElementById('fh-date').value = now.toISOString().slice(0,16)
-  openModal('modal-fh')
+
+async function editTraining(id) {
+  editingTrainingId = id
+  document.getElementById('training-modal-title').textContent = 'Edytuj trening'
+  const { data: tr } = await supabase.from('trainings').select('*, training_participants(client_id)').eq('id', id).single()
+  if (!tr) return
+  const { data: cl } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
+  clientsCache = cl||[]
+  selectedClients = new Set((tr.training_participants||[]).map(p => p.client_id))
+  setType(tr.type)
+  document.getElementById('training-price').value = tr.total_price
+  document.getElementById('training-date').value = tr.training_date.slice(0,16)
+  openModal('modal-training')
 }
-async function saveFH() {
-  const date = document.getElementById('fh-date').value
-  if (!date) return
-  await supabase.from('trainings').insert({ training_date: date, type: 'fh', total_price: 100 })
-  closeModal('modal-fh'); loadTrainings()
-}
+
 async function saveTraining() {
   const date = document.getElementById('training-date').value
   const selected = [...selectedClients]
-  if (!selected.length || !date) { alert('Wybierz osoby i datę'); return }
-  let price = trainingType==='grupa' ? (parseFloat(document.getElementById('training-price').value)||130) : (clientsCache.find(c=>c.id===selected[0])?.price_per_training||0)
-  const amount = price / selected.length
-  const { data: tr } = await supabase.from('trainings').insert({ training_date: date, type: trainingType, total_price: price }).select().single()
+  if (!date) { alert('Wybierz datę'); return }
+  if ((trainingType === 'indywidualny' || trainingType === 'grupa') && !selected.length) { alert('Wybierz osoby'); return }
+
+  let price = parseFloat(document.getElementById('training-price').value) || 0
+  if (trainingType === 'indywidualny' && selected.length) {
+    price = clientsCache.find(c=>c.id===selected[0])?.price_per_training || 0
+  }
+  if (trainingType === 'fh') price = 100
+  if (trainingType === 'tre' && !price) price = 80
+
+  if (editingTrainingId) {
+    await supabase.from('training_participants').delete().eq('training_id', editingTrainingId)
+    await supabase.from('trainings').update({ training_date: date, type: trainingType, total_price: price }).eq('id', editingTrainingId)
+  } else {
+    const { data: tr } = await supabase.from('trainings').insert({ training_date: date, type: trainingType, total_price: price }).select().single()
+    editingTrainingId = tr.id
+  }
+
+  const amount = selected.length ? price / selected.length : price
   for (const cid of selected) {
     const { data: pkg } = await supabase.from('packages').select('*').eq('client_id',cid).order('created_at',{ascending:false}).limit(1).maybeSingle()
     let paid = false
     if (pkg && pkg.entries_left > 0) { await supabase.from('packages').update({ entries_left: pkg.entries_left-1 }).eq('id',pkg.id); paid = true }
-    await supabase.from('training_participants').insert({ training_id: tr.id, client_id: cid, amount, paid })
+    await supabase.from('training_participants').insert({ training_id: editingTrainingId, client_id: cid, amount, paid })
   }
-  closeModal('modal-training'); loadTrainings()
+  closeModal('modal-training')
+  editingTrainingId = null
+  loadTrainings()
 }
+
 function toggleDeleteMode() { deleteMode = !deleteMode; loadTrainings() }
-async function deleteTraining(id) { if (confirm('Usunąć?')) { await supabase.from('trainings').delete().eq('id',id); loadTrainings() } }
+async function deleteTraining(id) { if (confirm('Usunąć trening?')) { await supabase.from('trainings').delete().eq('id',id); loadTrainings() } }
 function clearSort() { filters = {from:null,to:null,clients:new Set(),types:new Set()}; loadTrainings() }
 
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
-  let query = supabase.from('trainings').select('*, training_participants(client_id, amount, paid, profiles(full_name))').order('training_date',{ascending:false})
-  if (!filters.from && !filters.to) {
-    const now = new Date()
-    query = query.gte('training_date', new Date(now.getFullYear(),now.getMonth(),1).toISOString().slice(0,10))
-                 .lte('training_date', new Date(now.getFullYear(),now.getMonth()+1,0).toISOString().slice(0,10)+'T23:59:59')
-  } else {
-    if (filters.from) query = query.gte('training_date', filters.from)
-    if (filters.to) query = query.lte('training_date', filters.to+'T23:59:59')
-  }
+  const now = new Date()
+  const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0,10)
+  const to = new Date(now.getFullYear(), now.getMonth()+1, 0).toISOString().slice(0,10)
+
+  let query = supabase.from('trainings')
+    .select('*, training_participants(client_id, amount, paid, profiles(full_name))')
+    .gte('training_date', from)
+    .lte('training_date', to + 'T23:59:59')
+    .order('training_date', {ascending:false})
+
+  if (filters.from) query = supabase.from('trainings').select('*, training_participants(client_id, amount, paid, profiles(full_name))').gte('training_date', filters.from).order('training_date',{ascending:false})
+  if (filters.to) query = query.lte('training_date', filters.to + 'T23:59:59')
   if (filters.types.size) query = query.in('type', [...filters.types])
+
   const { data } = await query
-  let filtered = data||[]
+  let filtered = data || []
   if (filters.clients.size) filtered = filtered.filter(t => t.training_participants?.some(p => filters.clients.has(p.client_id)))
+
   list.innerHTML = filtered.length ? filtered.map(t => {
     const d = new Date(t.training_date)
-    const names = t.training_participants?.map(p=>p.profiles?.full_name).join(', ')||'FH'
-    return `<div class="training-card" style="display:flex;justify-content:space-between"><div><strong>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</strong> – ${t.type}<br><span class="muted">${names}</span></div>${deleteMode?`<button class="btn btn-secondary" style="background:#ef4444" onclick="deleteTraining('${t.id}')">×</button>`:''}</div>`
-  }).join('') : '<p class="muted">Brak treningów</p>'
+    const names = t.training_participants?.map(p=>p.profiles?.full_name).join(', ') || t.type.toUpperCase()
+    return `<div class="training-card" style="display:flex;justify-content:space-between;align-items:center">
+      <div><strong>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</strong> – ${t.type}<br><span class="muted">${names}</span></div>
+      ${deleteMode ? `<div><button class="btn btn-secondary" style="padding:4px 8px;margin-right:4px" onclick="editTraining('${t.id}')">Edytuj</button><button class="btn btn-secondary" style="background:#ef4444;padding:4px 8px" onclick="deleteTraining('${t.id}')">×</button></div>` : ''}
+    </div>`
+  }).join('') : '<p class="muted">Brak treningów w tym miesiącu</p>'
 }
 
 async function openSortModal() {
-  showAllClientsInSort = false
   const { data } = await supabase.from('trainings').select('training_date')
   const months = new Set(); (data||[]).forEach(t => { const d=new Date(t.training_date); months.add(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')) })
   document.getElementById('month-tiles').innerHTML = [...months].sort().map(m => `<div class="client-tile" onclick="selectMonth('${m}')">${new Date(m.split('-')[0], m.split('-')[1]-1).toLocaleDateString('pl-PL',{month:'short',year:'numeric'})}</div>`).join('')
-  renderSortClients(); openModal('modal-sort')
-}
-function renderSortClients() {
-  const box = document.getElementById('sort-clients-tiles')
-  if (clientsCache.length > 5 && !showAllClientsInSort) {
-    box.innerHTML = `<div class="client-tile" onclick="showAllClientsInSort=true;renderSortClients()">Klienci (${clientsCache.length})</div>`; return
-  }
-  box.innerHTML = clientsCache.map(c => `<div class="client-tile ${filters.clients.has(c.id)?'selected':''}" onclick="toggleSortClient('${c.id}')">${c.full_name}</div>`).join('')
+  document.getElementById('sort-clients-tiles').innerHTML = clientsCache.map(c => `<div class="client-tile ${filters.clients.has(c.id)?'selected':''}" onclick="toggleSortClient('${c.id}')">${c.full_name}</div>`).join('')
+  openModal('modal-sort')
 }
 function selectMonth(ym) {
   const [y,m] = ym.split('-').map(Number)
@@ -195,7 +232,7 @@ function selectMonth(ym) {
   document.getElementById('sort-from').value = `${from.getFullYear()}-${pad(from.getMonth()+1)}-${pad(from.getDate())}`
   document.getElementById('sort-to').value = `${to.getFullYear()}-${pad(to.getMonth()+1)}-${pad(to.getDate())}`
 }
-function toggleSortClient(id) { filters.clients.has(id)?filters.clients.delete(id):filters.clients.add(id); renderSortClients() }
+function toggleSortClient(id) { filters.clients.has(id)?filters.clients.delete(id):filters.clients.add(id); openSortModal() }
 function applySort() {
   filters.from = document.getElementById('sort-from').value||null
   filters.to = document.getElementById('sort-to').value||null
@@ -267,33 +304,26 @@ async function loadStats() {
   const year = window.statsYear
   const { data: trainings } = await supabase.from('trainings').select('id, type, total_price, training_date, training_participants(client_id, amount, paid, profiles(full_name))').gte('training_date', year+'-01-01').lte('training_date', year+'-12-31T23:59:59')
   const all = trainings||[]
-  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,money:0,clients:{},weeks:{}}))
+  const byMonth = Array.from({length:12}, () => ({ind:0,grp:0,fh:0,tre:0,money:0,weeks:{}}))
   all.forEach(t => {
     const d = new Date(t.training_date); const m = d.getMonth()
     byMonth[m].money += t.total_price||0
     if (t.type==='indywidualny') byMonth[m].ind++
     else if (t.type==='grupa') byMonth[m].grp++
     else if (t.type==='fh') byMonth[m].fh++
+    else if (t.type==='tre') byMonth[m].tre++
     const wn = getWeekNumber(d)
-    if (!byMonth[m].weeks[wn]) byMonth[m].weeks[wn] = {ind:0,grp:0,fh:0,money:0}
+    if (!byMonth[m].weeks[wn]) byMonth[m].weeks[wn] = {ind:0,grp:0,fh:0,tre:0,money:0}
     byMonth[m].weeks[wn].money += t.total_price||0
-    if (t.type==='indywidualny') byMonth[m].weeks[wn].ind++
-    else if (t.type==='grupa') byMonth[m].weeks[wn].grp++
-    else if (t.type==='fh') byMonth[m].weeks[wn].fh++
-    ;(t.training_participants||[]).forEach(p => {
-      if (!p.client_id) return
-      if (!byMonth[m].clients[p.client_id]) byMonth[m].clients[p.client_id] = {name:p.profiles?.full_name||'?',count:0,paid:0}
-      byMonth[m].clients[p.client_id].count++
-      if (p.paid) byMonth[m].clients[p.client_id].paid += p.amount||0
-    })
   })
   const totalMoney = all.reduce((s,t)=>s+(t.total_price||0),0)
   const indTotal = all.filter(t=>t.type==='indywidualny').length
   const grpTotal = all.filter(t=>t.type==='grupa').length
   const fhTotal = all.filter(t=>t.type==='fh').length
+  const treTotal = all.filter(t=>t.type==='tre').length
   const clubFee = (indTotal+grpTotal)*30
   let yearTabs = [currentYear, currentYear+1].filter(y=>y>=2026).map(y=>`<button class="btn ${y===year?'btn-primary':'btn-secondary'}" onclick="setStatsYear(${y})">${y}</button>`).join(' ')
-  let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p>Treningi: ${all.length} | Ind: ${indTotal} | Grupa: ${grpTotal} | FH: ${fhTotal}</p><p>Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney-clubFee).toFixed(0)} zł</p></div>`
+  let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p>Treningi: ${all.length} | Ind: ${indTotal} | Grupa: ${grpTotal} | FH: ${fhTotal} | TRE: ${treTotal}</p><p>Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney-clubFee).toFixed(0)} zł</p></div>`
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
   window.monthViews = window.monthViews || {}
   let maxMonth = year===currentYear ? currentMonth : (year>currentYear ? -1 : 11)
@@ -303,15 +333,14 @@ async function loadStats() {
     const view = window.monthViews[i]||'month'
     html += `<div class="stats-box">`
     if (view==='month') {
-      html += `<div style="display:flex;justify-content:space-between;align-items:center"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-secondary" style="padding:4px 8px;font-size:11px" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" style="padding:4px 8px;font-size:11px" onclick="showCalculations(${i})">Obliczenia</button></div></div>
-      <p>Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh}</p><p>Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money-(m.ind+m.grp)*30).toFixed(0)} zł</p>`
+      html += `<div style="display:flex;justify-content:space-between;align-items:flex-start"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:3px"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="showCalculations(${i})">Obliczenia</button></div></div><p>Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh} | TRE: ${m.tre}</p><p>Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money-(m.ind+m.grp)*30).toFixed(0)} zł</p>`
     } else {
-      html += `<div style="display:flex;justify-content:space-between"><button class="btn btn-secondary" style="padding:4px 8px;font-size:11px" onclick="toggleMonthView(${i})">${months[i]}</button><strong>Tygodnie</strong></div>`
+      html += `<div style="display:flex;justify-content:space-between"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">${months[i]}</button><strong>Tygodnie</strong></div>`
       const first = new Date(year,i,1), last = new Date(year,i+1,0)
       const weeks = new Set(); for (let d=new Date(first); d<=last; d.setDate(d.getDate()+1)) weeks.add(getWeekNumber(d))
       ;[...weeks].sort((a,b)=>a-b).forEach(wn => {
-        const w = m.weeks[wn]||{ind:0,grp:0,fh:0,money:0}
-        html += `<div style="border-top:1px solid var(--border);margin-top:4px;padding-top:4px"><strong>Tydzień ${wn}</strong><p>Ind:${w.ind} Grupa:${w.grp} FH:${w.fh} ${w.money.toFixed(0)} zł</p></div>`
+        const w = m.weeks[wn]||{money:0}
+        html += `<div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px"><strong>Tydzień ${wn}</strong><p>${w.money.toFixed(0)} zł</p></div>`
       })
     }
     html += `</div>`
@@ -330,7 +359,7 @@ async function showCalculations(monthIndex) {
   let html = `<div class="stats-box"><strong>Obliczenia – ${months[monthIndex]}</strong><table style="width:100%;font-size:12px;margin-top:8px;border-collapse:collapse"><tr><th>Klient</th><th>Data</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
   let tA=0, tH=0, tN=0; const fh = []
   ;(trainings||[]).forEach(t => {
-    if (t.type==='fh') { fh.push(t); return }
+    if (t.type==='fh' || t.type==='tre') { fh.push(t); return }
     const parts = t.training_participants||[]
     const hallEach = t.type==='grupa' ? 30/Math.max(parts.length,1) : 30
     parts.forEach(p => {
@@ -341,9 +370,9 @@ async function showCalculations(monthIndex) {
   })
   html += `<tr style="font-weight:bold"><td colspan="2">SUMA</td><td>${tA.toFixed(0)}</td><td>${tH.toFixed(0)}</td><td>${tN.toFixed(0)}</td></tr></table>`
   if (fh.length) {
-    let s=0; html += `<h4 style="margin-top:12px">FH</h4><table style="width:100%;font-size:12px"><tr><th>Data</th><th>Kwota</th></tr>`
-    fh.forEach(t => { s+=t.total_price||0; html += `<tr><td>${new Date(t.training_date).toLocaleDateString('pl-PL')}</td><td>${(t.total_price||0).toFixed(0)}</td></tr>` })
-    html += `<tr style="font-weight:bold"><td>SUMA</td><td>${s.toFixed(0)}</td></tr></table>`
+    let s=0; html += `<h4 style="margin-top:12px">FH / TRE</h4><table style="width:100%;font-size:12px"><tr><th>Data</th><th>Typ</th><th>Kwota</th></tr>`
+    fh.forEach(t => { s+=t.total_price||0; html += `<tr><td>${new Date(t.training_date).toLocaleDateString('pl-PL')}</td><td>${t.type}</td><td>${(t.total_price||0).toFixed(0)}</td></tr>` })
+    html += `<tr style="font-weight:bold"><td colspan="2">SUMA</td><td>${s.toFixed(0)}</td></tr></table>`
   }
   html += `<button class="btn btn-secondary" style="margin-top:10px;" onclick="sortCalcByClient(${monthIndex})">Sortuj po kliencie</button><div id="calc-sorted"></div></div>`
   document.getElementById('stats-content').innerHTML = html
@@ -353,13 +382,10 @@ async function sortCalcByClient(monthIndex) {
   const year = window.statsYear || new Date().getFullYear()
   const start = new Date(year, monthIndex, 1).toISOString()
   const end = new Date(year, monthIndex + 1, 0, 23, 59, 59).toISOString()
-  const { data: trainings } = await supabase.from('trainings')
-    .select('type, total_price, training_participants(amount, profiles(full_name))')
-    .gte('training_date', start)
-    .lte('training_date', end)
+  const { data: trainings } = await supabase.from('trainings').select('type, training_participants(amount, profiles(full_name))').gte('training_date', start).lte('training_date', end)
   const byClient = {}
   ;(trainings || []).forEach(t => {
-    if (t.type === 'fh') return
+    if (t.type === 'fh' || t.type === 'tre') return
     const parts = t.training_participants || []
     const hallEach = t.type === 'grupa' ? 30 / Math.max(parts.length, 1) : 30
     parts.forEach(p => {
@@ -370,13 +396,14 @@ async function sortCalcByClient(monthIndex) {
       byClient[name].hall += hallEach
     })
   })
-  let html = `<table style="width:100%;font-size:12px;margin-top:10px;border-collapse:collapse;">
-    <tr style="border-bottom:1px solid var(--border);"><th>Klient</th><th>Ilość</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
+  let html = `<table style="width:100%;font-size:12px;margin-top:10px;border-collapse:collapse;"><tr style="border-bottom:1px solid var(--border);"><th>Klient</th><th>Ilość</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
+  let sumC=0, sumA=0, sumH=0, sumN=0
   Object.entries(byClient).forEach(([name, v]) => {
     const net = v.amount - v.hall
+    sumC += v.count; sumA += v.amount; sumH += v.hall; sumN += net
     html += `<tr><td>${name}</td><td>${v.count}</td><td>${v.amount.toFixed(0)}</td><td>${v.hall.toFixed(0)}</td><td>${net.toFixed(0)}</td></tr>`
   })
-  html += '</table>'
+  html += `<tr style="font-weight:bold;border-top:1px solid var(--border);"><td>SUMA</td><td>${sumC}</td><td>${sumA.toFixed(0)}</td><td>${sumH.toFixed(0)}</td><td>${sumN.toFixed(0)}</td></tr></table>`
   document.getElementById('calc-sorted').innerHTML = html
 }
 
