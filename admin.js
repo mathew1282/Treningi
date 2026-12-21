@@ -345,8 +345,39 @@ async function showCalculations(monthIndex) {
     fh.forEach(t => { s+=t.total_price||0; html += `<tr><td>${new Date(t.training_date).toLocaleDateString('pl-PL')}</td><td>${(t.total_price||0).toFixed(0)}</td></tr>` })
     html += `<tr style="font-weight:bold"><td>SUMA</td><td>${s.toFixed(0)}</td></tr></table>`
   }
-  html += `</div>`
+  html += `<button class="btn btn-secondary" style="margin-top:10px;" onclick="sortCalcByClient(${monthIndex})">Sortuj po kliencie</button><div id="calc-sorted"></div></div>`
   document.getElementById('stats-content').innerHTML = html
+}
+
+async function sortCalcByClient(monthIndex) {
+  const year = window.statsYear || new Date().getFullYear()
+  const start = new Date(year, monthIndex, 1).toISOString()
+  const end = new Date(year, monthIndex + 1, 0, 23, 59, 59).toISOString()
+  const { data: trainings } = await supabase.from('trainings')
+    .select('type, total_price, training_participants(amount, profiles(full_name))')
+    .gte('training_date', start)
+    .lte('training_date', end)
+  const byClient = {}
+  ;(trainings || []).forEach(t => {
+    if (t.type === 'fh') return
+    const parts = t.training_participants || []
+    const hallEach = t.type === 'grupa' ? 30 / Math.max(parts.length, 1) : 30
+    parts.forEach(p => {
+      const name = p.profiles?.full_name || '?'
+      if (!byClient[name]) byClient[name] = { count: 0, amount: 0, hall: 0 }
+      byClient[name].count++
+      byClient[name].amount += p.amount || 0
+      byClient[name].hall += hallEach
+    })
+  })
+  let html = `<table style="width:100%;font-size:12px;margin-top:10px;border-collapse:collapse;">
+    <tr style="border-bottom:1px solid var(--border);"><th>Klient</th><th>Ilość</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
+  Object.entries(byClient).forEach(([name, v]) => {
+    const net = v.amount - v.hall
+    html += `<tr><td>${name}</td><td>${v.count}</td><td>${v.amount.toFixed(0)}</td><td>${v.hall.toFixed(0)}</td><td>${net.toFixed(0)}</td></tr>`
+  })
+  html += '</table>'
+  document.getElementById('calc-sorted').innerHTML = html
 }
 
 async function logout() { await supabase.auth.signOut(); window.location.href = 'index.html' }
