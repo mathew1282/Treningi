@@ -407,7 +407,7 @@ async function loadStats() {
         <div>
           <strong>${months[i]}</strong>
           <p class="stats-line"><span class="color-ind">Ind: ${m.ind}</span> | <span class="color-grupa">Grupa: ${m.grp}</span> | <span class="color-fh">FH: ${m.fh}</span> | <span class="color-tre">TRE: ${m.tre}</span></p>
-          <p class="stats-line">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p>
+          <p class="stats-line" style="font-weight:700">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p>
           <p class="muted">Najwięcej treningów: ${topCount.name} (${topCount.count})</p>
           <p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(0)} zł)</p>
         </div>
@@ -422,7 +422,19 @@ async function loadStats() {
       const weeks = new Set(); for (let d=new Date(first); d<=last; d.setDate(d.getDate()+1)) weeks.add(getWeekNumber(d))
       ;[...weeks].sort((a,b)=>a-b).forEach(wn => {
         const w = m.weeks[wn]||{ind:0,grp:0,fh:0,tre:0,money:0}
-        html += `<div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px"><strong>Tydzień ${wn}</strong><p style="margin:0"><span class="color-ind">Ind:${w.ind}</span> <span class="color-grupa">Grupa:${w.grp}</span> <span class="color-fh">FH:${w.fh}</span> <span class="color-tre">TRE:${w.tre}</span> • ${w.money.toFixed(0)} zł</p></div>`
+        const total = (w.ind||0) + (w.grp||0) + (w.fh||0) + (w.tre||0)
+        const pct = Math.min(100, Math.round((total / 10) * 100))
+        const pie = `<svg width="22" height="22" viewBox="0 0 22 22" style="vertical-align:middle;flex-shrink:0;margin-left:6px">
+          <circle cx="11" cy="11" r="9" fill="none" stroke="#333" stroke-width="4"/>
+          <circle cx="11" cy="11" r="9" fill="none" stroke="#e11d48" stroke-width="4"
+            stroke-dasharray="${(pct/100)*56.5} 56.5" stroke-linecap="round"
+            transform="rotate(-90 11 11)"/>
+          <text x="11" y="13" text-anchor="middle" font-size="7" fill="#fff">${pct}%</text>
+        </svg>`
+        html += `<div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px;display:flex;align-items:center;justify-content:space-between">
+          <div><strong>Tydzień ${wn}</strong><p style="margin:0"><span class="color-ind">Ind:${w.ind}</span> <span class="color-grupa">Grupa:${w.grp}</span> <span class="color-fh">FH:${w.fh}</span> <span class="color-tre">TRE:${w.tre}</span> • ${w.money.toFixed(0)} zł</p></div>
+          ${pie}
+        </div>`
       })
     }
     html += `</div>`
