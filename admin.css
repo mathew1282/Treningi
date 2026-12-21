@@ -95,24 +95,4 @@ body:not(.light) .top-bar,
 body:not(.light) .bottom-nav,
 body:not(.light) .modal-box,
 body:not(.light) .client-card,
-body:not(.light) .training-card,
-body:not(.light) .stats-box {
-  background: #111 !important;
-  color: #fff !important;
-  border-color: #2a2a2a !important;
-}
-body:not(.light) input,
-body:not(.light) select {
-  background: #222 !important;
-  color: #fff !important;
-}
-body:not(.light) .muted { color: #888 !important; }
-body:not(.light) .client-tile { background: #222; border-color: #333; color: #fff; }
-body:not(.light) .month-tile { background: #222; border-color: #444; color: #fff; }
-body:not(.light) .nav-item { color: #777; }
-body:not(.light) .nav-item.active { color: #e11d48; }
-
-.client-card.has-debt {
-  background: linear-gradient(135deg, rgba(239,68,68,0.55) 50%, var(--card) 50%) !important;
-  border-color: #ef4444 !important;
-}
+body:not(.light)
