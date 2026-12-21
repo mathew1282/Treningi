@@ -736,13 +736,23 @@ async function showCalculations(monthIndex) {
   const year = window.statsYear || new Date().getFullYear()
   const start = new Date(year, monthIndex, 1).toISOString()
   const end = new Date(year, monthIndex + 1, 0, 23, 59, 59).toISOString()
-  const { data } = await supabase.from('training_participants')
-    .select('amount, trainings(training_date, type), profiles(full_name)')
-    .gte('trainings.training_date', start)
-    .lte('trainings.training_date', end)
-    .order('trainings(training_date)')
 
-  const rows = data || []
+  const { data: trainings } = await supabase.from('trainings')
+    .select('id, training_date, type, training_participants(amount, profiles(full_name))')
+    .gte('training_date', start)
+    .lte('training_date', end)
+    .order('training_date')
+
+  const rows = []
+  ;(trainings || []).forEach(t => {
+    ;(t.training_participants || []).forEach(p => {
+      rows.push({
+        amount: p.amount,
+        trainings: { training_date: t.training_date, type: t.type },
+        profiles: p.profiles
+      })
+    })
+  })
   let totalNet = 0, totalHall = 0, totalAmount = 0
   let html = `<div class="stats-box"><strong>Obliczenia – ${['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'][monthIndex]}</strong>
     <table style="width:100%;font-size:13px;margin-top:10px;border-collapse:collapse;">
