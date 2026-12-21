@@ -204,31 +204,40 @@ function clearSort() { filters = {from:null,to:null,clients:new Set(),types:new 
 async function loadTrainings() {
   const list = document.getElementById('trainings-list')
   const now = new Date()
-  const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0,10)
-  const to = new Date(now.getFullYear(), now.getMonth()+1, 0).toISOString().slice(0,10)
+
+  // Domyślnie: tylko bieżący miesiąc
+  let from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
+  let to = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10)
+
+  // Jeśli użytkownik ustawił filtry w sortowaniu – użyj ich
+  if (filters.from) from = filters.from
+  if (filters.to) to = filters.to
 
   let query = supabase.from('trainings')
     .select('*, training_participants(client_id, amount, paid, profiles(full_name))')
     .gte('training_date', from)
     .lte('training_date', to + 'T23:59:59')
-    .order('training_date', {ascending:false})
+    .order('training_date', { ascending: false })
 
-  if (filters.from) query = supabase.from('trainings').select('*, training_participants(client_id, amount, paid, profiles(full_name))').gte('training_date', filters.from).order('training_date',{ascending:false})
-  if (filters.to) query = query.lte('training_date', filters.to + 'T23:59:59')
   if (filters.types.size) query = query.in('type', [...filters.types])
 
   const { data } = await query
   let filtered = data || []
-  if (filters.clients.size) filtered = filtered.filter(t => t.training_participants?.some(p => filters.clients.has(p.client_id)))
+  if (filters.clients.size) {
+    filtered = filtered.filter(t => t.training_participants?.some(p => filters.clients.has(p.client_id)))
+  }
+
+  const isFiltered = filters.from || filters.to || filters.clients.size || filters.types.size
+  const emptyMsg = isFiltered ? 'Brak treningów dla wybranych filtrów' : 'Brak treningów w tym miesiącu'
 
   list.innerHTML = filtered.length ? filtered.map(t => {
     const d = new Date(t.training_date)
-    const names = t.training_participants?.map(p=>p.profiles?.full_name).join(', ') || (t.type === 'tre' ? 'TRE' : t.type.toUpperCase())
+    const names = t.training_participants?.map(p => p.profiles?.full_name).join(', ') || (t.type === 'tre' ? 'TRE' : t.type.toUpperCase())
     return `<div class="training-card" style="display:flex;justify-content:space-between;align-items:center">
-      <div><strong>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</strong> – ${t.type === 'tre' ? 'TRE' : t.type}<br><span class="muted">${names}</span></div>
+      <div><strong>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</strong> – ${t.type === 'tre' ? 'TRE' : t.type}<br><span class="muted">${names}</span></div>
       ${deleteMode ? `<div><button class="btn btn-secondary" style="padding:4px 8px;margin-right:4px" onclick="editTraining('${t.id}')">Edytuj</button><button class="btn btn-secondary" style="background:#ef4444;padding:4px 8px" onclick="deleteTraining('${t.id}')">×</button></div>` : ''}
     </div>`
-  }).join('') : '<p class="muted">Brak treningów w tym miesiącu</p>'
+  }).join('') : `<p class="muted">${emptyMsg}</p>`
 }
 
 async function openSortModal() {
