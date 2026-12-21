@@ -110,7 +110,7 @@ function setType(type) {
   priceInput.style.display = (type === 'grupa' || type === 'tre') ? 'block' : 'none'
   if (type === 'grupa') priceInput.value = 130
   if (type === 'fh') priceInput.value = 100
-  if (type === 'tre') priceInput.value = 80
+  if (type === 'tre') priceInput.value = 150
   selectedClients.clear()
   renderClientTiles()
 }
@@ -162,13 +162,15 @@ async function saveTraining() {
     price = clientsCache.find(c=>c.id===selected[0])?.price_per_training || 0
   }
   if (trainingType === 'fh') price = 100
-  if (trainingType === 'tre') price = price || 80
+  if (trainingType === 'tre') price = price || 150
 
   if (editingTrainingId) {
     await supabase.from('training_participants').delete().eq('training_id', editingTrainingId)
-    await supabase.from('trainings').update({ training_date: date, type: trainingType, total_price: price }).eq('id', editingTrainingId)
+    const { error } = await supabase.from('trainings').update({ training_date: date, type: trainingType, total_price: price }).eq('id', editingTrainingId)
+    if (error) { alert('Błąd: ' + error.message); return }
   } else {
-    const { data: tr } = await supabase.from('trainings').insert({ training_date: date, type: trainingType, total_price: price }).select().single()
+    const { data: tr, error } = await supabase.from('trainings').insert({ training_date: date, type: trainingType, total_price: price }).select().single()
+    if (error) { alert('Błąd: ' + error.message); return }
     editingTrainingId = tr.id
   }
 
