@@ -53,7 +53,8 @@ async function loadClients() {
   if (!data?.length) { list.innerHTML = '<p class="muted">Brak klientów</p>'; return }
   // Check debts
   const { data: unpaid } = await supabase.from('training_participants').select('client_id').eq('paid', false)
-  const debtIds = new Set((unpaid||[]).map(u => u.client_id))
+  const debtIds = new Set((unpaid || []).map(u => u.client_id).filter(Boolean))
+  console.log('Clients with debt:', [...debtIds])
   list.innerHTML = data.map(c => `
     <div class="client-card ${debtIds.has(c.id)?'has-debt':''}" onclick="openClient('${c.id}')">
       <strong>${c.full_name}</strong>
