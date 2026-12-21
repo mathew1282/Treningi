@@ -333,7 +333,7 @@ async function loadStats() {
     const view = window.monthViews[i]||'month'
     html += `<div class="stats-box">`
     if (view==='month') {
-      html += `<div style="display:flex;justify-content:space-between;align-items:flex-start"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:3px"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="showCalculations(${i})">Obliczenia</button></div></div><p>Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh} | TRE: ${m.tre}</p><p>Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money-(m.ind+m.grp)*30).toFixed(0)} zł</p>`
+      html += `<div style="display:flex;justify-content:space-between;align-items:flex-start"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:3px"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="showCalculations(${i})">Obliczenia</button></div></div><p style="margin:0">Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh} | TRE: ${m.tre}</p><p style="margin:0">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p>`
     } else {
       html += `<div style="display:flex;justify-content:space-between"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">${months[i]}</button><strong>Tygodnie</strong></div>`
       const first = new Date(year,i,1), last = new Date(year,i+1,0)
@@ -356,10 +356,13 @@ async function showCalculations(monthIndex) {
   const end = new Date(year, monthIndex+1, 0, 23,59,59).toISOString()
   const { data: trainings } = await supabase.from('trainings').select('training_date, type, total_price, training_participants(amount, profiles(full_name))').gte('training_date', start).lte('training_date', end).order('training_date')
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
-  let html = `<div class="stats-box"><strong>Obliczenia – ${months[monthIndex]}</strong><table style="width:100%;font-size:12px;margin-top:8px;border-collapse:collapse"><tr><th>Klient</th><th>Data</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
-  let tA=0, tH=0, tN=0; const fh = []
+  let html = `<div class="stats-box"><strong>Obliczenia – ${months[monthIndex]}</strong>
+    <table style="width:100%;font-size:12px;margin-top:8px;border-collapse:collapse"><tr><th>Klient</th><th>Data</th><th>Kwota</th><th>Sala</th><th>Netto</th></tr>`
+  let tA=0, tH=0, tN=0
+  const fh = [], tre = []
   ;(trainings||[]).forEach(t => {
-    if (t.type==='fh' || t.type==='tre') { fh.push(t); return }
+    if (t.type==='fh') { fh.push(t); return }
+    if (t.type==='tre') { tre.push(t); return }
     const parts = t.training_participants||[]
     const hallEach = t.type==='grupa' ? 30/Math.max(parts.length,1) : 30
     parts.forEach(p => {
@@ -369,11 +372,18 @@ async function showCalculations(monthIndex) {
     })
   })
   html += `<tr style="font-weight:bold"><td colspan="2">SUMA</td><td>${tA.toFixed(0)}</td><td>${tH.toFixed(0)}</td><td>${tN.toFixed(0)}</td></tr></table>`
+
   if (fh.length) {
-    let s=0; html += `<h4 style="margin-top:12px">FH / TRE</h4><table style="width:100%;font-size:12px"><tr><th>Data</th><th>Typ</th><th>Kwota</th></tr>`
-    fh.forEach(t => { s+=t.total_price||0; html += `<tr><td>${new Date(t.training_date).toLocaleDateString('pl-PL')}</td><td>${t.type}</td><td>${(t.total_price||0).toFixed(0)}</td></tr>` })
-    html += `<tr style="font-weight:bold"><td colspan="2">SUMA</td><td>${s.toFixed(0)}</td></tr></table>`
+    let s=0; html += `<h4 style="margin-top:12px">FH</h4><table style="width:100%;font-size:12px"><tr><th>Data</th><th>Kwota</th></tr>`
+    fh.forEach(t => { s+=t.total_price||0; html += `<tr><td>${new Date(t.training_date).toLocaleDateString('pl-PL')}</td><td>${(t.total_price||0).toFixed(0)}</td></tr>` })
+    html += `<tr style="font-weight:bold"><td>SUMA</td><td>${s.toFixed(0)}</td></tr></table>`
   }
+  if (tre.length) {
+    let s=0; html += `<h4 style="margin-top:12px">TRE</h4><table style="width:100%;font-size:12px"><tr><th>Data</th><th>Kwota</th></tr>`
+    tre.forEach(t => { s+=t.total_price||0; html += `<tr><td>${new Date(t.training_date).toLocaleDateString('pl-PL')}</td><td>${(t.total_price||0).toFixed(0)}</td></tr>` })
+    html += `<tr style="font-weight:bold"><td>SUMA</td><td>${s.toFixed(0)}</td></tr></table>`
+  }
+
   html += `<button class="btn btn-secondary" style="margin-top:10px;" onclick="sortCalcByClient(${monthIndex})">Sortuj po kliencie</button><div id="calc-sorted"></div></div>`
   document.getElementById('stats-content').innerHTML = html
 }
