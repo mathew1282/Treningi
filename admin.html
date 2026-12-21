@@ -22,9 +22,8 @@
     <h2>Treningi</h2>
     <div class="btn-row">
       <button class="btn btn-primary" onclick="openAddTraining()">+ Dodaj trening</button>
-      <button class="btn btn-fh" onclick="openAddFH()">FH</button>
       <button class="btn btn-secondary" onclick="openSortModal()">Sortuj</button>
-      <button class="btn btn-secondary" onclick="toggleDeleteMode()">Usuń</button>
+      <button class="btn btn-secondary" onclick="toggleDeleteMode()">Usuń / Edytuj</button>
     </div>
     <div id="trainings-list"></div>
   </div>
@@ -76,23 +75,18 @@
   </div>
 
   <div id="modal-training" class="modal"><div class="modal-box">
-    <h3>Dodaj trening</h3>
+    <h3 id="training-modal-title">Dodaj trening</h3>
     <div class="btn-row">
       <button id="btn-ind" class="btn btn-primary" onclick="setType('indywidualny')">Indywidualny</button>
       <button id="btn-group" class="btn btn-secondary" onclick="setType('grupa')">Grupa</button>
+      <button id="btn-fh" class="btn btn-secondary" onclick="setType('fh')">FH</button>
+      <button id="btn-tre" class="btn btn-secondary" onclick="setType('tre')">TRE</button>
     </div>
     <div id="clients-tiles" class="tiles"></div>
-    <input id="training-price" type="number" placeholder="Cena całego treningu" style="display:none;" />
+    <input id="training-price" type="number" placeholder="Cena całego treningu" />
     <input id="training-date" type="datetime-local" step="300" />
     <button class="btn btn-primary" onclick="saveTraining()">Zapisz</button>
     <button class="btn btn-secondary" onclick="closeModal('modal-training')">Anuluj</button>
-  </div></div>
-
-  <div id="modal-fh" class="modal"><div class="modal-box">
-    <h3>Dodaj FH</h3>
-    <input id="fh-date" type="datetime-local" step="300" />
-    <button class="btn btn-primary" onclick="saveFH()">Zapisz FH (100 zł)</button>
-    <button class="btn btn-secondary" onclick="closeModal('modal-fh')">Anuluj</button>
   </div></div>
 
   <div id="modal-package" class="modal"><div class="modal-box">
@@ -131,6 +125,7 @@
       <button class="btn btn-secondary sort-type" data-type="indywidualny">Indywidualny</button>
       <button class="btn btn-secondary sort-type" data-type="grupa">Grupa</button>
       <button class="btn btn-secondary sort-type" data-type="fh">FH</button>
+      <button class="btn btn-secondary sort-type" data-type="tre">TRE</button>
     </div>
     <button class="btn btn-primary" onclick="applySort()">Zastosuj</button>
     <button class="btn btn-secondary" onclick="closeModal('modal-sort')">Zamknij</button>
