@@ -425,11 +425,11 @@ async function loadStats() {
         const total = (w.ind||0) + (w.grp||0) + (w.fh||0) + (w.tre||0)
         const pct = Math.min(100, Math.round((total / 10) * 100))
         const pie = `<svg width="22" height="22" viewBox="0 0 22 22" style="vertical-align:middle;flex-shrink:0;margin-left:6px">
-          <circle cx="11" cy="11" r="9" fill="none" stroke="#333" stroke-width="4"/>
+          <circle cx="11" cy="11" r="9" fill="none" stroke="#444" stroke-width="4"/>
           <circle cx="11" cy="11" r="9" fill="none" stroke="#e11d48" stroke-width="4"
             stroke-dasharray="${(pct/100)*56.5} 56.5" stroke-linecap="round"
             transform="rotate(-90 11 11)"/>
-          <text x="11" y="13" text-anchor="middle" font-size="7" fill="#fff">${pct}%</text>
+          <text x="11" y="13" text-anchor="middle" font-size="7" fill="currentColor" font-weight="600">${pct}%</text>
         </svg>`
         html += `<div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px;display:flex;align-items:center;justify-content:space-between">
           <div><strong>Tydzień ${wn}</strong><p style="margin:0"><span class="color-ind">Ind:${w.ind}</span> <span class="color-grupa">Grupa:${w.grp}</span> <span class="color-fh">FH:${w.fh}</span> <span class="color-tre">TRE:${w.tre}</span> • ${w.money.toFixed(0)} zł</p></div>
