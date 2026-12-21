@@ -42,15 +42,18 @@ async function loadClients() {
   list.innerHTML = '<p class="muted">Ładowanie...</p>'
   const { data } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
   clientsCache = data || []
-  const { data: unpaid } = await supabase.from('training_participants').select('client_id').eq('paid', false)
-  const debtIds = new Set((unpaid||[]).map(u => u.client_id).filter(Boolean))
+  const { data: unpaid } = await supabase.from('training_participants').select('client_id, amount').eq('paid', false)
+  const debtMap = {}
+  ;(unpaid||[]).forEach(u => { if (u.client_id) debtMap[u.client_id] = (debtMap[u.client_id]||0) + (u.amount||0) })
   if (!data?.length) { list.innerHTML = '<p class="muted">Brak klientów</p>'; return }
-  list.innerHTML = data.map(c => `
-    <div class="client-card ${debtIds.has(c.id)?'has-debt':''}" onclick="openClient('${c.id}')">
+  list.innerHTML = data.map(c => {
+    const debt = debtMap[c.id] || 0
+    return `<div class="client-card ${debt>0?'has-debt':''}" onclick="openClient('${c.id}')">
       <strong>${c.full_name}</strong>
       <p class="muted">${c.price_per_training||0} zł / trening</p>
-    </div>
-  `).join('')
+      ${debt>0 ? `<span class="debt-amount">${debt.toFixed(0)} zł</span>` : ''}
+    </div>`
+  }).join('')
 }
 
 async function openClient(id) {
