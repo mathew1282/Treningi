@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SOK Treningi – Admin</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
   <link rel="stylesheet" href="admin.css" />
@@ -10,19 +10,19 @@
 <body>
   <div class="top-bar">
     <div>Admin: <strong id="admin-name">...</strong></div>
-    <div style="display:flex;gap:8px;align-items:center;"><button class="theme-toggle" onclick="toggleTheme()">Motyw</button><button class="btn btn-logout" onclick="logout()">Wyloguj</button></div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="theme-toggle" onclick="toggleTheme()">Motyw</button>
+      <button class="btn btn-logout" onclick="logout()">Wyloguj</button>
+    </div>
   </div>
 
-  <div id="view-kalendarz" class="view-section">
-    <h2>Kalendarz</h2>
-    <p class="muted">Wkrótce</p>
-  </div>
+  <div id="view-kalendarz" class="view-section"><h2>Kalendarz</h2><p class="muted">Wkrótce</p></div>
 
   <div id="view-treningi" class="view-section active">
     <h2>Treningi</h2>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+    <div class="btn-row">
       <button class="btn btn-primary" onclick="openAddTraining()">+ Dodaj trening</button>
-      <button class="btn" style="background:#22c55e;color:#000;" onclick="openAddFH()">FH</button>
+      <button class="btn btn-fh" onclick="openAddFH()">FH</button>
       <button class="btn btn-secondary" onclick="openSortModal()">Sortuj</button>
       <button class="btn btn-secondary" onclick="toggleDeleteMode()">Usuń</button>
     </div>
@@ -58,13 +58,13 @@
     <h2 id="detail-name"></h2>
     <p id="detail-price" class="muted"></p>
     <div id="detail-stats"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+    <div class="btn-row" style="margin-top:12px;">
       <button class="btn btn-primary" onclick="openBuyPackage()">Wykup karnet</button>
       <button class="btn btn-secondary" onclick="openEditClient()">Edytuj</button>
-      <button class="btn" style="background:#22c55e;color:#000;" onclick="openPayDebt()">Zapłać zaległość</button>
+      <button class="btn btn-fh" onclick="openPayDebt()">Zapłać zaległość</button>
       <button class="btn btn-secondary" onclick="undoLastPayment()">Cofnij płatność</button>
     </div>
-    <div id="client-trainings" style="margin-top:20px;"></div>
+    <div id="client-trainings" style="margin-top:16px;"></div>
   </div>
 
   <div class="bottom-nav">
@@ -75,90 +75,66 @@
     <a class="nav-item" onclick="showView('view-wiecej', this)">Więcej</a>
   </div>
 
-  <div id="modal-training" class="modal">
-    <div class="modal-box">
-      <h3>Dodaj trening</h3>
-      <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <button id="btn-ind" class="btn btn-primary" style="flex:1;" onclick="setType('indywidualny')">Indywidualny</button>
-        <button id="btn-group" class="btn btn-secondary" style="flex:1;" onclick="setType('grupa')">Grupa</button>
-      </div>
-      <div id="clients-tiles" style="display:flex;flex-wrap:wrap;gap:8px;max-height:220px;overflow:auto;margin-bottom:12px;"></div>
-      <input id="training-price" type="number" placeholder="Cena całego treningu (zł)" style="display:none;" />
-      <input id="training-date" type="datetime-local" step="300" />
-      <button class="btn btn-primary" onclick="saveTraining()">Zapisz trening</button>
-      <button class="btn btn-secondary" onclick="closeModal('modal-training')">Anuluj</button>
+  <div id="modal-training" class="modal"><div class="modal-box">
+    <h3>Dodaj trening</h3>
+    <div class="btn-row">
+      <button id="btn-ind" class="btn btn-primary" onclick="setType('indywidualny')">Indywidualny</button>
+      <button id="btn-group" class="btn btn-secondary" onclick="setType('grupa')">Grupa</button>
     </div>
-  </div>
+    <div id="clients-tiles" class="tiles"></div>
+    <input id="training-price" type="number" placeholder="Cena całego treningu" style="display:none;" />
+    <input id="training-date" type="datetime-local" step="300" />
+    <button class="btn btn-primary" onclick="saveTraining()">Zapisz</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-training')">Anuluj</button>
+  </div></div>
 
-  <div id="modal-fh" class="modal">
-    <div class="modal-box">
-      <h3>Dodaj FH</h3>
-      <input id="fh-date" type="datetime-local" step="300" />
-      <button class="btn btn-primary" onclick="saveFH()">Zapisz FH (100 zł)</button>
-      <button class="btn btn-secondary" onclick="closeModal('modal-fh')">Anuluj</button>
-    </div>
-  </div>
+  <div id="modal-fh" class="modal"><div class="modal-box">
+    <h3>Dodaj FH</h3>
+    <input id="fh-date" type="datetime-local" step="300" />
+    <button class="btn btn-primary" onclick="saveFH()">Zapisz FH (100 zł)</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-fh')">Anuluj</button>
+  </div></div>
 
-  <div id="modal-package" class="modal">
-    <div class="modal-box">
-      <h3>Wykup karnet</h3>
-      <input id="pkg-entries" type="number" placeholder="Liczba wejść" />
-      <input id="pkg-price" type="number" placeholder="Cena karnetu (zł)" />
-      <button class="btn btn-primary" onclick="savePackage()">Zapisz</button>
-      <button class="btn btn-secondary" onclick="closeModal('modal-package')">Anuluj</button>
-    </div>
-  </div>
+  <div id="modal-package" class="modal"><div class="modal-box">
+    <h3>Wykup karnet</h3>
+    <input id="pkg-entries" type="number" placeholder="Liczba wejść" />
+    <input id="pkg-price" type="number" placeholder="Cena karnetu" />
+    <button class="btn btn-primary" onclick="savePackage()">Zapisz</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-package')">Anuluj</button>
+  </div></div>
 
-  <div id="modal-edit" class="modal">
-    <div class="modal-box">
-      <h3>Edytuj klienta</h3>
-      <input id="edit-name" placeholder="Imię i nazwisko" />
-      <input id="edit-price" type="number" placeholder="Cena za trening (zł)" />
-      <button class="btn btn-primary" onclick="saveEditClient()">Zapisz</button>
-      <button class="btn btn-secondary" style="background:#ef4444;" onclick="deleteClient()">Usuń klienta</button>
-      <button class="btn btn-secondary" onclick="closeModal('modal-edit')">Anuluj</button>
-    </div>
-  </div>
+  <div id="modal-edit" class="modal"><div class="modal-box">
+    <h3>Edytuj klienta</h3>
+    <input id="edit-name" placeholder="Imię i nazwisko" />
+    <input id="edit-price" type="number" placeholder="Cena za trening" />
+    <button class="btn btn-primary" onclick="saveEditClient()">Zapisz</button>
+    <button class="btn btn-secondary" style="background:#ef4444;" onclick="deleteClient()">Usuń klienta</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-edit')">Anuluj</button>
+  </div></div>
 
-  <div id="modal-pay" class="modal">
-    <div class="modal-box">
-      <h3>Zapłać zaległość</h3>
-      <p id="pay-info" class="muted" style="margin-bottom:10px;"></p>
-      <input id="pay-amount" type="number" placeholder="Kwota zapłacona (zł)" />
-      <label style="display:flex;align-items:center;gap:8px;margin:10px 0;">
-        <input type="checkbox" id="pay-group" /> Zgrupuj opłacone treningi
-      </label>
-      <button class="btn btn-primary" onclick="savePayment()">Zapisz płatność</button>
-      <button class="btn btn-secondary" onclick="closeModal('modal-pay')">Anuluj</button>
-    </div>
-  </div>
+  <div id="modal-pay" class="modal"><div class="modal-box">
+    <h3>Zapłać zaległość</h3>
+    <p id="pay-info" class="muted"></p>
+    <input id="pay-amount" type="number" placeholder="Kwota" />
+    <label><input type="checkbox" id="pay-group" /> Zgrupuj opłacone</label>
+    <button class="btn btn-primary" onclick="savePayment()">Zapisz</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-pay')">Anuluj</button>
+  </div></div>
 
-  <div id="modal-sort" class="modal">
-    <div class="modal-box">
-      <h3>Sortuj / Filtruj</h3>
-      <p class="muted">Wybierz filtry, potem kliknij Zastosuj</p>
-      <div style="margin:10px 0;">
-        <strong>Okres</strong>
-        <input id="sort-from" type="date" />
-        <input id="sort-to" type="date" />
-        <div id="month-tiles" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
-      </div>
-      <div style="margin:10px 0;">
-        <strong>Klienci</strong>
-        <div id="sort-clients-tiles" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;max-height:140px;overflow:auto;"></div>
-      </div>
-      <div style="margin:10px 0;">
-        <strong>Rodzaj</strong>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
-          <button class="btn btn-secondary sort-type" data-type="indywidualny">Indywidualny</button>
-          <button class="btn btn-secondary sort-type" data-type="grupa">Grupa</button>
-          <button class="btn btn-secondary sort-type" data-type="fh">FH</button>
-        </div>
-      </div>
-      <button class="btn btn-primary" onclick="applySort()">Zastosuj</button>
-      <button class="btn btn-secondary" onclick="closeModal('modal-sort')">Zamknij</button>
+  <div id="modal-sort" class="modal"><div class="modal-box">
+    <h3>Sortuj / Filtruj</h3>
+    <input id="sort-from" type="date" />
+    <input id="sort-to" type="date" />
+    <div id="month-tiles" class="tiles"></div>
+    <div id="sort-clients-tiles" class="tiles"></div>
+    <div class="btn-row">
+      <button class="btn btn-secondary sort-type" data-type="indywidualny">Indywidualny</button>
+      <button class="btn btn-secondary sort-type" data-type="grupa">Grupa</button>
+      <button class="btn btn-secondary sort-type" data-type="fh">FH</button>
     </div>
-  </div>
+    <button class="btn btn-primary" onclick="applySort()">Zastosuj</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-sort')">Zamknij</button>
+  </div></div>
 
   <script src="admin.js"></script>
 </body>
