@@ -255,9 +255,14 @@ async function loadTrainings() {
 
   list.innerHTML = filtered.length ? filtered.map(t => {
     const d = new Date(t.training_date)
-    const names = t.training_participants?.map(p => p.profiles?.full_name).join(', ') || (t.type === 'tre' ? 'TRE' : t.type.toUpperCase())
-    return `<div class="training-card" style="display:flex;justify-content:space-between;align-items:center">
-      <div><strong>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}</strong> – ${t.type === 'tre' ? 'TRE' : t.type}<br><span class="muted">${names}</span></div>
+    const names = t.training_participants?.map(p => p.profiles?.full_name).join(', ') || (t.type === 'tre' ? 'TRE' : t.type === 'fh' ? 'FH' : t.type)
+    const typeClass = 'type-' + (t.type || 'indywidualny')
+    const dateStr = d.toLocaleDateString('pl-PL') + ' ' + d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
+    return `<div class="training-card ${typeClass}" style="display:flex;justify-content:space-between;align-items:center">
+      <div class="date-client">
+        <span><strong>${dateStr}</strong></span>
+        <span class="client-name">${names}</span>
+      </div>
       ${deleteMode ? `<div><button class="btn btn-secondary" style="padding:4px 8px;margin-right:4px" onclick="editTraining('${t.id}')">Edytuj</button><button class="btn btn-secondary" style="background:#ef4444;padding:4px 8px" onclick="deleteTraining('${t.id}')">×</button></div>` : ''}
     </div>`
   }).join('') : `<p class="muted">${emptyMsg}</p>`
@@ -383,7 +388,7 @@ async function loadStats() {
   const treTotal = all.filter(t=>t.type==='tre').length
   const clubFee = (indTotal + grpTotal) * 30
   let yearTabs = [currentYear, currentYear+1].filter(y=>y>=2026).map(y=>`<button class="btn ${y===year?'btn-primary':'btn-secondary'}" onclick="setStatsYear(${y})">${y}</button>`).join(' ')
-  let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p class="stats-line">Treningi: ${all.length} | Ind: ${indTotal} | Grupa: ${grpTotal} | FH: ${fhTotal} | TRE: ${treTotal}</p><p class="stats-line">Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney - clubFee).toFixed(0)} zł</p></div>`
+  let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p class="stats-line">Treningi: ${all.length} | <span class="color-ind">Ind: ${indTotal}</span> | <span class="color-grupa">Grupa: ${grpTotal}</span> | <span class="color-fh">FH: ${fhTotal}</span> | <span class="color-tre">TRE: ${treTotal}</span></p><p class="stats-line">Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney - clubFee).toFixed(0)} zł</p></div>`
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
   window.monthViews = window.monthViews || {}
   let maxMonth = year===currentYear ? currentMonth : (year>currentYear ? -1 : 11)
@@ -398,14 +403,14 @@ async function loadStats() {
     })
     html += `<div class="stats-box">`
     if (view==='month') {
-      html += `<div class="stats-header"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-secondary" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" onclick="showCalculations(${i})">Obliczenia</button></div></div><p class="stats-line">Ind: ${m.ind} | Grupa: ${m.grp} | FH: ${m.fh} | TRE: ${m.tre}</p><p class="stats-line">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p><p class="muted">Najwięcej treningów: ${topCount.name} (${topCount.count})</p><p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(0)} zł)</p>`
+      html += `<div class="stats-header"><strong>${months[i]}</strong><div style="display:flex;flex-direction:column;gap:4px"><button class="btn btn-secondary" onclick="toggleMonthView(${i})">Tygodnie</button><button class="btn btn-secondary" onclick="showCalculations(${i})">Obliczenia</button></div></div><p class="stats-line"><span class="color-ind">Ind: ${m.ind}</span> | <span class="color-grupa">Grupa: ${m.grp}</span> | <span class="color-fh">FH: ${m.fh}</span> | <span class="color-tre">TRE: ${m.tre}</span></p><p class="stats-line">Zarobek: ${m.money.toFixed(0)} zł | Netto: ${(m.money - (m.ind+m.grp)*30).toFixed(0)} zł</p><p class="muted">Najwięcej treningów: ${topCount.name} (${topCount.count})</p><p class="muted">Najwięcej zapłacił: ${topPaid.name} (${topPaid.paid.toFixed(0)} zł)</p>`
     } else {
       html += `<div style="display:flex;justify-content:space-between"><button class="btn btn-secondary" style="padding:3px 7px;font-size:11px" onclick="toggleMonthView(${i})">${months[i]}</button><strong>Tygodnie</strong></div>`
       const first = new Date(year,i,1), last = new Date(year,i+1,0)
       const weeks = new Set(); for (let d=new Date(first); d<=last; d.setDate(d.getDate()+1)) weeks.add(getWeekNumber(d))
       ;[...weeks].sort((a,b)=>a-b).forEach(wn => {
         const w = m.weeks[wn]||{ind:0,grp:0,fh:0,tre:0,money:0}
-        html += `<div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px"><strong>Tydzień ${wn}</strong><p style="margin:0">Ind:${w.ind} Grupa:${w.grp} FH:${w.fh} TRE:${w.tre} • ${w.money.toFixed(0)} zł</p></div>`
+        html += `<div style="border-top:1px solid var(--border);margin-top:3px;padding-top:3px"><strong>Tydzień ${wn}</strong><p style="margin:0"><span class="color-ind">Ind:${w.ind}</span> <span class="color-grupa">Grupa:${w.grp}</span> <span class="color-fh">FH:${w.fh}</span> <span class="color-tre">TRE:${w.tre}</span> • ${w.money.toFixed(0)} zł</p></div>`
       })
     }
     html += `</div>`
