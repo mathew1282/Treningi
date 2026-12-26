@@ -16,7 +16,23 @@
     </div>
   </div>
 
-  <div id="view-kalendarz" class="view-section"><h2>Kalendarz</h2><p class="muted">Wkrótce</p></div>
+  <div id="view-kalendarz" class="view-section">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h2 style="margin:0">Kalendarz</h2>
+      <div id="cal-yellow-dot" title="Szablony zmian" style="width:18px;height:18px;border-radius:50%;background:#facc15;cursor:pointer;box-shadow:0 0 0 2px rgba(250,204,21,0.4);"></div>
+    </div>
+
+    <div id="calendar-wrap" style="height:50vh;max-width:100%;overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:8px;">
+      <div id="calendar-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <button class="btn btn-secondary" onclick="calPrev()">‹</button>
+        <strong id="cal-month-title"></strong>
+        <button class="btn btn-secondary" onclick="calNext()">›</button>
+      </div>
+      <div id="calendar-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:13px;"></div>
+    </div>
+
+    <div id="cal-below" style="margin-top:12px;"></div>
+  </div>
 
   <div id="view-treningi" class="view-section active">
     <h2>Treningi</h2>
