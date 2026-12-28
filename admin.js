@@ -102,18 +102,74 @@ async function renderClientTrainings(id) {
   const mEnd = toLocalDate(new Date(now.getFullYear(), now.getMonth()+1, 0)) + 'T23:59:59'
   const monthSum = (trainings||[]).filter(t => t.trainings.training_date >= mStart && t.trainings.training_date <= mEnd)
     .reduce((s,t)=>s+(t.amount||0),0)
-  const { data: pkg } = await supabase.from('packages').select('*').eq('client_id',id).order('created_at',{ascending:false}).limit(1).maybeSingle()
+
+  // Wszystkie karnety klienta
+  const { data: packages } = await supabase.from('packages').select('*').eq('client_id', id).order('created_at', {ascending:false})
+  const currentPkg = packages?.[0]
   let stats = `<p>Wszystkie: <strong>${total}</strong></p><p>Ten miesiąc: <strong>${monthSum.toFixed(0)} zł</strong></p>`
-  if (pkg && pkg.entries_left > 0) stats += `<p style="color:#4ade80">Karnet: ${pkg.entries_left}/${pkg.entries_total}</p>`
-  else if (toPay > 0) stats += `<p style="color:#f87171">Do zapłaty: ${toPay.toFixed(0)} zł</p>`
-  else stats += `<p style="color:#4ade80">Rozliczony</p>`
-  document.getElementById('detail-stats').innerHTML = stats + `<button class="btn btn-secondary" style="margin-top:8px" onclick="togglePaymentHistory('${id}')">Historia płatności</button><div id="payment-history" style="display:none;margin-top:6px"></div>`
+
+  if (currentPkg && currentPkg.entries_left > 0) {
+    const remainingValue = currentPkg.price && currentPkg.entries_total
+      ? ((currentPkg.entries_left / currentPkg.entries_total) * currentPkg.price).toFixed(0)
+      : '?'
+    stats += `<p style="color:#4ade80">Karnet: ${currentPkg.entries_left}/${currentPkg.entries_total} (pozostało ~${remainingValue} zł)`
+    if (packages && packages.length > 1) {
+      const history = packages.slice(1).map(p => {
+        const d = new Date(p.created_at).toLocaleDateString('pl-PL')
+        return `${d} – ${p.price||0} zł (${p.entries_total} wejść)`
+      }).join('<br>')
+      stats += `<br><span class="muted" style="font-size:12px">Historia karnetów:<br>${history}</span>`
+    }
+    stats += `</p>`
+  } else if (toPay > 0) {
+    stats += `<p style="color:#f87171">Do zapłaty: ${toPay.toFixed(0)} zł</p>`
+  } else {
+    stats += `<p style="color:#4ade80">Rozliczony</p>`
+  }
+
+  document.getElementById('detail-stats').innerHTML = stats +
+    `<button class="btn btn-secondary" style="margin-top:8px" onclick="togglePaymentHistory('${id}')">Historia płatności</button>` +
+    `<button class="btn btn-secondary" style="margin-top:8px;margin-left:6px" onclick="toggleTrainingHistory('${id}')">Historia treningów</button>` +
+    `<div id="payment-history" style="display:none;margin-top:6px"></div>` +
+    `<div id="training-history" style="display:none;margin-top:6px"></div>`
+
   const tList = document.getElementById('client-trainings')
   if (!trainings?.length) { tList.innerHTML = '<p class="muted">Brak</p>'; return }
   tList.innerHTML = trainings.map(t => {
     const d = new Date(t.trainings.training_date)
     return `<div class="training-card"><span class="${t.paid?'paid':'unpaid'}">${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} – ${t.paid?'Opłacony':'Do zapłaty'}</span></div>`
   }).join('')
+}
+
+async function toggleTrainingHistory(id) {
+  const box = document.getElementById('training-history')
+  if (box.style.display === 'block') { box.style.display = 'none'; return }
+  const { data: trainings } = await supabase.from('training_participants')
+    .select('*, trainings(training_date, type)').eq('client_id', id)
+    .order('trainings(training_date)', {ascending:false})
+  if (!trainings?.length) { box.innerHTML = '<p class="muted">Brak treningów</p>'; box.style.display = 'block'; return }
+
+  // Grupuj po roku-miesiącu
+  const groups = {}
+  trainings.forEach(t => {
+    const d = new Date(t.trainings.training_date)
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
+    if (!groups[key]) groups[key] = []
+    groups[key].push(t)
+  })
+
+  const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
+  let html = ''
+  Object.keys(groups).sort().reverse().forEach(key => {
+    const [y, m] = key.split('-')
+    const list = groups[key].map(t => {
+      const d = new Date(t.trainings.training_date)
+      return `<div class="muted">${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} – ${t.amount||0} zł ${t.paid?'(opłacony)':'(do zapłaty)'}</div>`
+    }).join('')
+    html += `<div style="margin-bottom:10px"><strong>${months[parseInt(m)-1]} ${y}</strong>${list}</div>`
+  })
+  box.innerHTML = html
+  box.style.display = 'block'
 }
 
 async function togglePaymentHistory(id) {
