@@ -112,15 +112,10 @@ async function renderClientTrainings(id) {
     const unitPrice = currentPkg.price / currentPkg.entries_total
     const remainingValue = (currentPkg.entries_left * unitPrice).toFixed(0)
     const leftDisplay = Number(currentPkg.entries_left).toFixed(1).replace('.0','')
-    stats += `<p style="color:#4ade80">Karnet: ${leftDisplay}/${currentPkg.entries_total} (pozostało ${remainingValue} zł)`
-    if (packages && packages.length > 1) {
-      const history = packages.slice(1).map(p => {
-        const d = new Date(p.created_at).toLocaleDateString('pl-PL')
-        return `${d} – ${p.price||0} zł (${p.entries_total} wejść)`
-      }).join('<br>')
-      stats += `<br><span class="muted" style="font-size:12px">Historia karnetów:<br>${history}</span>`
-    }
-    stats += `</p>`
+    stats += `<p style="color:#4ade80">Karnet: ${leftDisplay}/${currentPkg.entries_total} (pozostało ${remainingValue} zł)
+      <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px;margin-left:6px" onclick="togglePackageHistory('${id}')">Historia karnetów</button>
+    </p>
+    <div id="package-history" style="display:none;margin-top:4px;font-size:13px"></div>`
   } else if (toPay > 0) {
     stats += `<p style="color:#f87171">Do zapłaty: ${toPay.toFixed(0)} zł</p>`
   } else {
@@ -172,7 +167,23 @@ async function toggleTrainingHistory(id) {
   box.style.display = 'block'
 }
 
-async function togglePaymentHistory(id) {
+async function togglePackageHistory(id) {
+  const box = document.getElementById('package-history')
+  if (box.style.display === 'block') { box.style.display = 'none'; return }
+  // Treningi opłacone z karnetu (paid=true)
+  const { data } = await supabase.from('training_participants')
+    .select('amount, trainings(training_date, type)').eq('client_id', id).eq('paid', true)
+    .order('trainings(training_date)', {ascending:false})
+  if (!data?.length) {
+    box.innerHTML = '<p class="muted">Brak treningów pobranych z karnetu</p>'
+  } else {
+    box.innerHTML = data.map(p => {
+      const d = new Date(p.trainings.training_date)
+      return `<div class="muted">${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} – ${p.amount} zł (${p.trainings.type})</div>`
+    }).join('')
+  }
+  box.style.display = 'block'
+}
   const box = document.getElementById('payment-history')
   if (box.style.display === 'block') { box.style.display = 'none'; return }
   const { data } = await supabase.from('training_participants').select('amount, trainings(training_date)').eq('client_id',id).eq('paid',true).order('trainings(training_date)',{ascending:false}).limit(12)
@@ -275,7 +286,29 @@ async function saveTraining() {
 }
 
 function toggleDeleteMode() { deleteMode = !deleteMode; loadTrainings() }
-async function deleteTraining(id) { if (confirm('Usunąć trening?')) { await supabase.from('trainings').delete().eq('id',id); loadTrainings() } }
+async function deleteTraining(id) {
+  if (!confirm('Usunąć trening?')) return
+  // Przywróć karnety uczestnikom, jeśli trening był opłacony z karnetu
+  const { data: parts } = await supabase.from('training_participants')
+    .select('client_id, amount, paid').eq('training_id', id)
+  for (const p of parts || []) {
+    if (p.paid && p.amount > 0) {
+      const { data: pkg } = await supabase.from('packages')
+        .select('*').eq('client_id', p.client_id)
+        .order('created_at', {ascending:false}).limit(1).maybeSingle()
+      if (pkg && pkg.price && pkg.entries_total) {
+        const unitPrice = pkg.price / pkg.entries_total
+        const entriesToRestore = p.amount / unitPrice
+        const newLeft = (pkg.entries_left || 0) + entriesToRestore
+        await supabase.from('packages').update({ entries_left: newLeft }).eq('id', pkg.id)
+      }
+    }
+  }
+  await supabase.from('trainings').delete().eq('id', id)
+  loadTrainings()
+  // Odśwież widok klienta jeśli otwarty
+  if (currentClientId) openClient(currentClientId)
+}
 function clearSort() { filters = {from:null,to:null,clients:new Set(),types:new Set()}; loadTrainings() }
 
 async function loadTrainings() {
@@ -359,8 +392,33 @@ async function savePackage() {
   const entries = parseInt(document.getElementById('pkg-entries').value)
   const price = parseFloat(document.getElementById('pkg-price').value)||0
   if (!entries||!currentClientId) return
-  await supabase.from('packages').insert({ client_id: currentClientId, entries_total: entries, entries_left: entries, price })
-  closeModal('modal-package'); openClient(currentClientId)
+
+  // Sprawdź czy klient ma już aktywny karnet
+  const { data: existing } = await supabase.from('packages')
+    .select('*').eq('client_id', currentClientId)
+    .order('created_at', {ascending:false}).limit(1).maybeSingle()
+
+  if (existing && existing.entries_left > 0) {
+    // Dodaj do istniejącego
+    const newTotal = (existing.entries_total || 0) + entries
+    const newLeft = (existing.entries_left || 0) + entries
+    const newPrice = (existing.price || 0) + price
+    await supabase.from('packages').update({
+      entries_total: newTotal,
+      entries_left: newLeft,
+      price: newPrice
+    }).eq('id', existing.id)
+  } else {
+    // Nowy karnet
+    await supabase.from('packages').insert({
+      client_id: currentClientId,
+      entries_total: entries,
+      entries_left: entries,
+      price
+    })
+  }
+  closeModal('modal-package')
+  openClient(currentClientId)
 }
 function openEditClient() {
   document.getElementById('edit-name').value = document.getElementById('detail-name').textContent
