@@ -184,6 +184,8 @@ async function togglePackageHistory(id) {
   }
   box.style.display = 'block'
 }
+
+async function togglePaymentHistory(id) {
   const box = document.getElementById('payment-history')
   if (box.style.display === 'block') { box.style.display = 'none'; return }
   const { data } = await supabase.from('training_participants').select('amount, trainings(training_date)').eq('client_id',id).eq('paid',true).order('trainings(training_date)',{ascending:false}).limit(12)
