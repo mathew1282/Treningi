@@ -108,11 +108,11 @@ async function renderClientTrainings(id) {
   const currentPkg = packages?.[0]
   let stats = `<p>Wszystkie: <strong>${total}</strong></p><p>Ten miesiąc: <strong>${monthSum.toFixed(0)} zł</strong></p>`
 
-  if (currentPkg && currentPkg.entries_left > 0) {
-    const remainingValue = currentPkg.price && currentPkg.entries_total
-      ? ((currentPkg.entries_left / currentPkg.entries_total) * currentPkg.price).toFixed(0)
-      : '?'
-    stats += `<p style="color:#4ade80">Karnet: ${currentPkg.entries_left}/${currentPkg.entries_total} (pozostało ~${remainingValue} zł)`
+  if (currentPkg && currentPkg.entries_left > 0 && currentPkg.price && currentPkg.entries_total) {
+    const unitPrice = currentPkg.price / currentPkg.entries_total
+    const remainingValue = (currentPkg.entries_left * unitPrice).toFixed(0)
+    const leftDisplay = Number(currentPkg.entries_left).toFixed(1).replace('.0','')
+    stats += `<p style="color:#4ade80">Karnet: ${leftDisplay}/${currentPkg.entries_total} (pozostało ${remainingValue} zł)`
     if (packages && packages.length > 1) {
       const history = packages.slice(1).map(p => {
         const d = new Date(p.created_at).toLocaleDateString('pl-PL')
@@ -260,7 +260,13 @@ async function saveTraining() {
   for (const cid of selected) {
     const { data: pkg } = await supabase.from('packages').select('*').eq('client_id',cid).order('created_at',{ascending:false}).limit(1).maybeSingle()
     let paid = false
-    if (pkg && pkg.entries_left > 0) { await supabase.from('packages').update({ entries_left: pkg.entries_left-1 }).eq('id',pkg.id); paid = true }
+    if (pkg && pkg.entries_left > 0 && pkg.price && pkg.entries_total) {
+      const unitPrice = pkg.price / pkg.entries_total
+      const entriesUsed = amount / unitPrice
+      const newLeft = Math.max(0, pkg.entries_left - entriesUsed)
+      await supabase.from('packages').update({ entries_left: newLeft }).eq('id', pkg.id)
+      paid = true
+    }
     await supabase.from('training_participants').insert({ training_id: editingTrainingId, client_id: cid, amount, paid })
   }
   closeModal('modal-training')
