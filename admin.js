@@ -900,6 +900,10 @@ function setCalMode(mode) {
   activeCyclicTemplate = null
   selectedClientsCal.clear()
   selectedDate = null
+  ;['cykliczne','klienci','sok'].forEach(m => {
+    const btn = document.getElementById('btn-'+m)
+    if (btn) btn.style.outline = calMode === m ? '3px solid #ef4444' : 'none'
+  })
   renderCalendar()
   renderCalBelow()
 }
@@ -925,12 +929,22 @@ function renderCalendar() {
     const isSelected = selectedDate === dateStr
     const bookings = calClientBookings[dateStr] || []
     const bookingText = bookings.map(b => `${b.time} ${b.name.split(' ')[0]}`).join('<br>')
-    const hasCyclic = (calCyclicExclusions[dateStr] || []).length > 0
+    const exclusions = calCyclicExclusions[dateStr] || []
+    let bars = ''
+    exclusions.forEach(ex => {
+      const startMin = timeToMin(ex.start)
+      const endMin = timeToMin(ex.end)
+      const dayStart = 6 * 60
+      const dayEnd = 22 * 60
+      const top = Math.max(0, ((startMin - dayStart) / (dayEnd - dayStart)) * 100)
+      const height = Math.max(4, ((endMin - startMin) / (dayEnd - dayStart)) * 100)
+      bars += `<div style="position:absolute;left:2px;right:2px;top:${top}%;height:${height}%;background:rgba(239,68,68,0.7);border-radius:2px;pointer-events:none;"></div>`
+    })
 
-    html += `<div onclick="selectCalDay('${dateStr}')" style="aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;background:${bg};color:${bg==='transparent'?'var(--text)':'#000'};font-weight:${isSelected?'700':'500'};outline:${isSelected?'2px solid #e11d48':'none'};font-size:11px;position:relative;padding:2px;">
-      <div style="font-size:13px;">${d}</div>
-      ${bookingText ? `<div style="font-size:8px;line-height:1.1;text-align:center;max-width:100%;overflow:hidden;">${bookingText}</div>` : ''}
-      ${hasCyclic ? `<div style="position:absolute;top:2px;right:2px;width:6px;height:6px;background:#ef4444;border-radius:50%;"></div>` : ''}
+    html += `<div onclick="selectCalDay('${dateStr}')" style="aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;border-radius:8px;cursor:pointer;background:${bg};color:${bg==='transparent'?'var(--text)':'#000'};font-weight:${isSelected?'700':'500'};outline:${isSelected?'2px solid #e11d48':'none'};font-size:11px;position:relative;padding:2px;overflow:hidden;">
+      ${bars}
+      <div style="font-size:13px;position:relative;z-index:1;">${d}</div>
+      ${bookingText ? `<div style="font-size:8px;line-height:1.1;text-align:center;max-width:100%;overflow:hidden;position:relative;z-index:1;">${bookingText}</div>` : ''}
     </div>`
   }
   grid.innerHTML = html
@@ -976,6 +990,14 @@ function renderCalBelow() {
           <input id="sok-color" type="color" value="#facc15" style="width:50px" />
         </div>
         <div style="margin-top:8px;">
+          <label class="muted">Godziny treningów (opcjonalnie):</label>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:4px;">
+            <input id="sok-train-start" type="time" style="width:auto" />
+            <input id="sok-train-end" type="time" style="width:auto" />
+          </div>
+          <p class="muted" style="font-size:11px;margin-top:4px;">Jeśli puste – przy aktywnej zmianie SOK nie można zapisywać treningów.</p>
+        </div>
+        <div style="margin-top:8px;">
           <button class="btn btn-primary" onclick="saveSokTemplate()">Zapisz</button>
           <button class="btn btn-secondary" onclick="document.getElementById('sok-form').style.display='none'">Anuluj</button>
         </div>
@@ -986,6 +1008,7 @@ function renderCalBelow() {
     box.innerHTML = `
       <h3 style="margin:0 0 8px">Szablony cykliczne (zajęcia grupowe)</h3>
       <div id="cyclic-templates" class="tiles" style="margin-bottom:8px;"></div>
+      <div class="client-tile ${window.cyclicRepeatActive?'selected':''}" style="border-width:3px;min-width:140px;margin-bottom:8px;" onclick="toggleCyclicRepeat()">Powtórz cyklicznie</div>
       <button class="btn btn-primary" onclick="openCyclicForm()">Dodaj szablon</button>
       <div id="cyclic-form" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;">
         <input id="cyclic-name" placeholder="Nazwa (np. Grupa wtorek)" />
@@ -993,8 +1016,7 @@ function renderCalBelow() {
           <input id="cyclic-start" type="time" style="width:auto" />
           <input id="cyclic-end" type="time" style="width:auto" />
         </div>
-        <label style="display:block;margin:8px 0;"><input type="checkbox" id="cyclic-repeat" /> Powtórz cyklicznie</label>
-        <div>
+        <div style="margin-top:8px;">
           <button class="btn btn-primary" onclick="saveCyclicTemplate()">Zapisz</button>
           <button class="btn btn-secondary" onclick="document.getElementById('cyclic-form').style.display='none'">Anuluj</button>
         </div>
@@ -1002,8 +1024,10 @@ function renderCalBelow() {
       <div id="cyclic-until" style="display:none;margin-top:10px;"></div>
     `
     renderCyclicTemplates()
+  } else if (selectedDate) {
+    showDayDetails(selectedDate)
   } else {
-    box.innerHTML = ''
+    showNearestTrainings()
   }
 }
 
@@ -1035,16 +1059,179 @@ function showTimePicker(dateStr) {
 async function saveClientBooking(dateStr) {
   const time = document.getElementById('cal-time').value
   if (!time || !selectedClientsCal.size) return
+  if (!canBookAt(dateStr, time)) {
+    alert('Nie można zapisać – godzina zablokowana przez zajęcia grupowe lub zmianę SOK')
+    return
+  }
   if (!calClientBookings[dateStr]) calClientBookings[dateStr] = []
-  const { data: clients } = await supabase.from('profiles').select('id, full_name').eq('role','client')
+  const { data: clients } = await supabase.from('profiles').select('id, full_name, price_per_training').eq('role','client')
   for (const cid of selectedClientsCal) {
-    const name = clients?.find(c => c.id === cid)?.full_name || 'Klient'
-    calClientBookings[dateStr].push({ clientId: cid, name, time })
+    const c = clients?.find(x => x.id === cid)
+    const name = c?.full_name || 'Klient'
+    const price = c?.price_per_training || 0
+    calClientBookings[dateStr].push({ clientId: cid, name, time, price, id: Date.now() + Math.random() })
   }
   await saveCalendarData()
   selectedDate = null
   renderCalendar()
   renderCalBelow()
+}
+
+function timeToMin(t) {
+  if (!t) return 0
+  const [h, m] = t.split(':').map(Number)
+  return h * 60 + (m || 0)
+}
+
+function canBookAt(dateStr, time) {
+  const min = timeToMin(time)
+  const exclusions = calCyclicExclusions[dateStr] || []
+  for (const ex of exclusions) {
+    if (min >= timeToMin(ex.start) && min < timeToMin(ex.end)) return false
+  }
+  const markId = calMarks[dateStr]
+  if (markId) {
+    const sok = calTemplates.find(t => t.id == markId)
+    if (sok) {
+      if (!sok.trainStart || !sok.trainEnd) return false
+      if (min < timeToMin(sok.trainStart) || min >= timeToMin(sok.trainEnd)) return false
+    }
+  }
+  return true
+}
+
+function showNearestTrainings() {
+  const box = document.getElementById('cal-below')
+  const now = new Date()
+  const today = toLocalDate(now)
+  const upcoming = []
+  Object.keys(calClientBookings).sort().forEach(date => {
+    if (date >= today) {
+      (calClientBookings[date] || []).forEach(b => {
+        upcoming.push({ date, ...b })
+      })
+    }
+  })
+  upcoming.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+  const list = upcoming.slice(0, 8).map(b => `<div class="muted">${b.date} ${b.time} – ${b.name}</div>`).join('')
+  box.innerHTML = `<h3 style="margin:0 0 8px">Najbliższe treningi</h3>${list || '<p class="muted">Brak</p>'}`
+}
+
+function showDayDetails(dateStr) {
+  const box = document.getElementById('cal-below')
+  const bookings = calClientBookings[dateStr] || []
+  const exclusions = calCyclicExclusions[dateStr] || []
+  const markId = calMarks[dateStr]
+  const sok = calTemplates.find(t => t.id == markId)
+  let html = `<h3 style="margin:0 0 8px">${dateStr}</h3>`
+  if (sok) html += `<p>SOK: ${sok.name} (${sok.start||''}–${sok.end||''})${sok.trainStart ? ` · treningi ${sok.trainStart}–${sok.trainEnd}` : ' · brak treningów'}</p>`
+  if (exclusions.length) html += `<p style="color:#f87171">Zajęcia grupowe: ${exclusions.map(e => `${e.name} ${e.start}–${e.end}`).join(', ')}</p>`
+  if (bookings.length) {
+    html += bookings.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);">
+      <span>${b.time} – ${b.name}</span>
+      <span>
+        <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px;" onclick="editBooking('${dateStr}','${b.id}')">Edytuj</button>
+        <button class="btn btn-secondary" style="background:#ef4444;padding:2px 8px;font-size:11px;" onclick="deleteBooking('${dateStr}','${b.id}')">×</button>
+      </span>
+    </div>`).join('')
+  } else html += '<p class="muted">Brak zapisów</p>'
+  box.innerHTML = html
+}
+
+function showCalEarnings() {
+  const box = document.getElementById('cal-below')
+  const year = calYear
+  const month = calMonth
+  const prefix = `${year}-${String(month+1).padStart(2,'0')}`
+  let count = 0, money = 0
+  Object.keys(calClientBookings).forEach(date => {
+    if (date.startsWith(prefix)) {
+      (calClientBookings[date] || []).forEach(b => {
+        count++
+        money += b.price || 0
+      })
+    }
+  })
+  const sala = count * 30
+  const netto = money - sala
+  const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
+  box.innerHTML = `
+    <h3 style="margin:0 0 8px">Zarobek poglądowy – ${months[month]} ${year}</h3>
+    <div class="stats-box">
+      <p class="stats-line">Treningi indywidualne: <strong>${count}</strong></p>
+      <p class="stats-line">Brutto: <strong>${money.toFixed(0)} zł</strong></p>
+      <p class="stats-line">Sala: <strong>${sala.toFixed(0)} zł</strong></p>
+      <p class="stats-line" style="font-weight:700">Netto: <strong>${netto.toFixed(0)} zł</strong></p>
+      <p class="muted" style="margin-top:6px;">Tylko poglądowo. Aktualne wyniki są w Statystykach.</p>
+    </div>
+  `
+}
+
+function showCalTrainings() {
+  const box = document.getElementById('cal-below')
+  const today = toLocalDate(new Date())
+  const past = []
+  Object.keys(calClientBookings).sort().forEach(date => {
+    if (date <= today) {
+      (calClientBookings[date] || []).forEach(b => {
+        past.push({ date, ...b })
+      })
+    }
+  })
+  past.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+  let html = `<h3 style="margin:0 0 8px">Odbyte treningi (kalendarz)</h3>`
+  if (!past.length) html += '<p class="muted">Brak</p>'
+  else html += past.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
+    <span>${b.date} ${b.time} – ${b.name}</span>
+    <span>
+      <button class="btn btn-fh" style="padding:2px 8px;font-size:14px;" onclick="confirmCalTraining('${b.date}','${b.id}')">+</button>
+      <button class="btn btn-secondary" style="background:#ef4444;padding:2px 8px;font-size:14px;" onclick="deleteBooking('${b.date}','${b.id}')">−</button>
+    </span>
+  </div>`).join('')
+  box.innerHTML = html
+}
+
+async function confirmCalTraining(dateStr, bookingId) {
+  const list = calClientBookings[dateStr] || []
+  const b = list.find(x => x.id == bookingId)
+  if (!b) return
+  const dateTime = dateStr + 'T' + b.time
+  const { data: tr, error } = await supabase.from('trainings').insert({
+    training_date: dateTime, type: 'indywidualny', total_price: b.price || 0
+  }).select().single()
+  if (error) { alert(error.message); return }
+  await supabase.from('training_participants').insert({
+    training_id: tr.id, client_id: b.clientId, amount: b.price || 0, paid: false
+  })
+  calClientBookings[dateStr] = list.filter(x => x.id != bookingId)
+  if (!calClientBookings[dateStr].length) delete calClientBookings[dateStr]
+  await saveCalendarData()
+  renderCalendar()
+  showCalTrainings()
+  loadTrainings()
+}
+
+function deleteBooking(dateStr, bookingId) {
+  if (!confirm('Usunąć ten zapis?')) return
+  const list = calClientBookings[dateStr] || []
+  calClientBookings[dateStr] = list.filter(x => x.id != bookingId)
+  if (!calClientBookings[dateStr].length) delete calClientBookings[dateStr]
+  saveCalendarData()
+  renderCalendar()
+  renderCalBelow()
+}
+
+function editBooking(dateStr, bookingId) {
+  const list = calClientBookings[dateStr] || []
+  const b = list.find(x => x.id == bookingId)
+  if (!b) return
+  const newTime = prompt('Nowa godzina (HH:MM):', b.time)
+  if (!newTime || !/^\d{2}:\d{2}$/.test(newTime)) return
+  if (!canBookAt(dateStr, newTime)) { alert('Godzina zablokowana'); return }
+  b.time = newTime
+  saveCalendarData()
+  renderCalendar()
+  showDayDetails(dateStr)
 }
 
 function openSokForm() { document.getElementById('sok-form').style.display = 'block' }
@@ -1054,7 +1241,9 @@ function saveSokTemplate() {
   const color = document.getElementById('sok-color').value
   const start = document.getElementById('sok-start').value
   const end = document.getElementById('sok-end').value
-  calTemplates.push({ id: Date.now(), name, color, start, end })
+  const trainStart = document.getElementById('sok-train-start').value
+  const trainEnd = document.getElementById('sok-train-end').value
+  calTemplates.push({ id: Date.now(), name, color, start, end, trainStart, trainEnd })
   saveCalendarData()
   renderSokTemplates()
   document.getElementById('sok-form').style.display = 'none'
@@ -1089,11 +1278,15 @@ function saveCyclicTemplate() {
   const name = document.getElementById('cyclic-name').value.trim() || 'Grupa'
   const start = document.getElementById('cyclic-start').value
   const end = document.getElementById('cyclic-end').value
-  const cyclic = document.getElementById('cyclic-repeat').checked
-  calCyclicTemplates.push({ id: Date.now(), name, start, end, cyclic })
+  calCyclicTemplates.push({ id: Date.now(), name, start, end })
   saveCalendarData()
   renderCyclicTemplates()
   document.getElementById('cyclic-form').style.display = 'none'
+}
+
+function toggleCyclicRepeat() {
+  window.cyclicRepeatActive = !window.cyclicRepeatActive
+  renderCalBelow()
 }
 
 function renderCyclicTemplates() {
@@ -1113,7 +1306,7 @@ function applyCyclicToDay(dateStr) {
   const t = calCyclicTemplates.find(x => x.id == activeCyclicTemplate)
   if (!t) return
   const untilBox = document.getElementById('cyclic-until')
-  if (t.cyclic) {
+  if (window.cyclicRepeatActive) {
     untilBox.style.display = 'block'
     untilBox.innerHTML = `
       <p style="margin:0 0 6px">Do kiedy powtarzać (${dateStr}):</p>
