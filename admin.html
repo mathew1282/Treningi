@@ -69,15 +69,20 @@
   </div>
 
   <div id="view-klient" class="view-section">
-    <button class="btn btn-secondary" onclick="showView('view-klienci')">← Wróć</button>
-    <h2 id="detail-name"></h2>
-    <p id="detail-price" class="muted"></p>
-    <div id="detail-stats"></div>
-    <div class="btn-row" style="margin-top:12px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="showView('view-klienci')">← Wróć</button>
+      <h2 id="detail-name" style="margin:0;text-align:center;flex:1;"></h2>
+      <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="openEditClient()">Edytuj</button>
+    </div>
+    <p id="detail-price" class="muted" style="text-align:center;margin:0 0 4px 0;"></p>
+    <div id="detail-stats" style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap;font-size:14px;margin-bottom:8px;"></div>
+    <div class="btn-row" style="justify-content:center;margin-top:8px;">
       <button class="btn btn-primary" onclick="openBuyPackage()">Wykup karnet</button>
-      <button class="btn btn-secondary" onclick="openEditClient()">Edytuj</button>
       <button class="btn btn-fh" onclick="openPayDebt()">Zapłać zaległość</button>
       <button class="btn btn-secondary" onclick="undoLastPayment()">Cofnij płatność</button>
+    </div>
+    <div style="text-align:center;margin-top:10px;">
+      <button class="btn btn-secondary" onclick="openHistoryModal()">Historia</button>
     </div>
     <div id="client-trainings" style="margin-top:16px;"></div>
   </div>
@@ -145,6 +150,20 @@
     </div>
     <button class="btn btn-primary" onclick="applySort()">Zastosuj</button>
     <button class="btn btn-secondary" onclick="closeModal('modal-sort')">Zamknij</button>
+  </div></div>
+
+  <div id="modal-history" class="modal"><div class="modal-box" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0">Historia</h3>
+      <div>
+        <button class="btn btn-secondary" id="history-sort-btn" onclick="openHistoryYearSort()">Sortuj</button>
+        <button class="btn btn-secondary" onclick="closeModal('modal-history')">Zamknij</button>
+      </div>
+    </div>
+    <div id="history-year-tiles" class="tiles" style="display:none;margin-bottom:8px;"></div>
+    <div id="history-month-tiles" class="tiles" style="display:none;margin-bottom:8px;"></div>
+    <div id="history-filter-info" class="muted" style="margin-bottom:8px;"></div>
+    <div id="history-content"></div>
   </div></div>
 
   <script src="admin.js"></script>
