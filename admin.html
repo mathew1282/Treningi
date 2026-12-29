@@ -19,7 +19,11 @@
   <div id="view-kalendarz" class="view-section">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
       <h2 style="margin:0">Kalendarz</h2>
-      <div id="cal-yellow-dot" title="Szablony zmian" style="width:18px;height:18px;border-radius:50%;background:#facc15;cursor:pointer;box-shadow:0 0 0 2px rgba(250,204,21,0.4);"></div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn btn-secondary" style="background:#ef4444;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('cykliczne')">Cykliczne</button>
+        <button class="btn btn-secondary" style="background:#22c55e;color:#000;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('klienci')">Klienci</button>
+        <button class="btn btn-secondary" style="background:#1e3a8a;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('sok')">SOK</button>
+      </div>
     </div>
 
     <div id="calendar-wrap" style="height:50vh;max-width:100%;overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--card);padding:8px;">
