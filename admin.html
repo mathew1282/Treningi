@@ -19,10 +19,12 @@
   <div id="view-kalendarz" class="view-section">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
       <h2 style="margin:0">Kalendarz</h2>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button class="btn btn-secondary" style="background:#ef4444;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('cykliczne')">Cykliczne</button>
-        <button class="btn btn-secondary" style="background:#22c55e;color:#000;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('klienci')">Klienci</button>
-        <button class="btn btn-secondary" style="background:#1e3a8a;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('sok')">SOK</button>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+        <button id="btn-cykliczne" class="btn btn-secondary" style="background:#ef4444;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('cykliczne')">Cykliczne</button>
+        <button id="btn-klienci" class="btn btn-secondary" style="background:#22c55e;color:#000;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('klienci')">Klienci</button>
+        <button id="btn-sok" class="btn btn-secondary" style="background:#1e3a8a;padding:4px 10px;font-size:12px;height:28px;" onclick="setCalMode('sok')">SOK</button>
+        <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;height:28px;" onclick="showCalEarnings()">Zarobek</button>
+        <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;height:28px;" onclick="showCalTrainings()">Treningi</button>
       </div>
     </div>
 
