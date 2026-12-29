@@ -1151,27 +1151,53 @@ function showCalEarnings() {
   const year = calYear
   const month = calMonth
   const prefix = `${year}-${String(month+1).padStart(2,'0')}`
+  const byClient = {}
   let count = 0, money = 0
   Object.keys(calClientBookings).forEach(date => {
     if (date.startsWith(prefix)) {
       (calClientBookings[date] || []).forEach(b => {
         count++
         money += b.price || 0
+        if (!byClient[b.clientId]) byClient[b.clientId] = { name: b.name, count: 0, money: 0 }
+        byClient[b.clientId].count++
+        byClient[b.clientId].money += b.price || 0
       })
     }
   })
   const sala = count * 30
   const netto = money - sala
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
+  const rows = Object.values(byClient).sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+  const table = rows.map(r => {
+    const rSala = r.count * 30
+    const rNetto = r.money - rSala
+    return `<tr>
+      <td style="padding:4px 6px;border-bottom:1px solid var(--border);">${r.name}</td>
+      <td style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:center;">${r.count}</td>
+      <td style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;">${r.money.toFixed(0)}</td>
+      <td style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;">${rSala.toFixed(0)}</td>
+      <td style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;font-weight:600;">${rNetto.toFixed(0)}</td>
+    </tr>`
+  }).join('')
   box.innerHTML = `
     <h3 style="margin:0 0 8px">Zarobek poglądowy – ${months[month]} ${year}</h3>
     <div class="stats-box">
       <p class="stats-line">Treningi indywidualne: <strong>${count}</strong></p>
-      <p class="stats-line">Brutto: <strong>${money.toFixed(0)} zł</strong></p>
-      <p class="stats-line">Sala: <strong>${sala.toFixed(0)} zł</strong></p>
-      <p class="stats-line" style="font-weight:700">Netto: <strong>${netto.toFixed(0)} zł</strong></p>
+      <p class="stats-line">Brutto: <strong>${money.toFixed(0)} zł</strong> | Sala: <strong>${sala.toFixed(0)} zł</strong> | Netto: <strong>${netto.toFixed(0)} zł</strong></p>
       <p class="muted" style="margin-top:6px;">Tylko poglądowo. Aktualne wyniki są w Statystykach.</p>
     </div>
+    <table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;">
+      <thead>
+        <tr style="text-align:left;">
+          <th style="padding:4px 6px;border-bottom:1px solid var(--border);">Klient</th>
+          <th style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:center;">Ilość</th>
+          <th style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;">Zarobek</th>
+          <th style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;">Sala</th>
+          <th style="padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;">Netto</th>
+        </tr>
+      </thead>
+      <tbody>${table || '<tr><td colspan="5" class="muted" style="padding:6px;">Brak danych</td></tr>'}</tbody>
+    </table>
   `
 }
 
