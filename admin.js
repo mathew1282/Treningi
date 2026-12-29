@@ -87,9 +87,9 @@ async function loadClients() {
     let extraInfo = ''
     if (pkg && pkg.entries_left > 0 && pkg.price && pkg.entries_total) {
       cardClass = 'has-package'
-      // Pozostała wartość = pozostałe wejścia × aktualna cena za trening klienta
-      const clientPrice = c.price_per_training || 0
-      const remainingValue = Math.round(pkg.entries_left * clientPrice)
+      // Pozostała wartość z ceny karnetu (nie z ceny za trening)
+      const unitPrice = pkg.price / pkg.entries_total
+      const remainingValue = Math.round(pkg.entries_left * unitPrice)
       const leftDisplay = Number(pkg.entries_left).toFixed(1).replace('.0','')
       extraInfo = `<span class="package-info">${leftDisplay}/${pkg.entries_total}<br>${remainingValue} zł</span>`
     } else if (debt > 0) {
@@ -130,10 +130,9 @@ async function renderClientTrainings(id) {
   const currentPkg = packages?.[0]
   let pkgInfo = ''
   if (currentPkg && currentPkg.entries_left > 0 && currentPkg.price && currentPkg.entries_total) {
-    // Pozostała wartość = pozostałe wejścia × aktualna cena za trening klienta
-    const priceTextRaw = document.getElementById('detail-price').textContent || '0'
-    const clientPrice = parseFloat(priceTextRaw) || 0
-    const remainingValue = Math.round(currentPkg.entries_left * clientPrice)
+    // Pozostała wartość z ceny karnetu
+    const unitPrice = currentPkg.price / currentPkg.entries_total
+    const remainingValue = Math.round(currentPkg.entries_left * unitPrice)
     const leftDisplay = Number(currentPkg.entries_left).toFixed(1).replace('.0','')
     pkgInfo = `<span class="package-info-big">Karnet: ${leftDisplay}/${currentPkg.entries_total} · pozostało ${remainingValue} zł</span>`
   } else if (toPay > 0) {
@@ -279,6 +278,71 @@ function selectHistoryMonth(month) {
   document.getElementById('history-filter-info').textContent = `Filtrowanie: ${months[month]} ${historyFilter.year}`
   document.getElementById('history-month-tiles').style.display = 'none'
   renderHistoryContent()
+}
+
+// ===== USUŃ (lista z X) =====
+async function openDeleteModal() {
+  if (!currentClientId) return
+  const content = document.getElementById('delete-content')
+  content.innerHTML = '<p class="muted">Ładowanie...</p>'
+  openModal('modal-delete')
+
+  const { data: trainings } = await supabase.from('training_participants')
+    .select('*, trainings(id, training_date, type)').eq('client_id', currentClientId)
+    .order('trainings(training_date)', {ascending:false})
+
+  const { data: packages } = await supabase.from('packages').select('*').eq('client_id', currentClientId)
+    .order('created_at', {ascending:false})
+
+  let html = ''
+
+  // Karnety
+  html += '<div style="margin-bottom:16px;"><strong>Karnety</strong>'
+  if (!packages?.length) {
+    html += '<p class="muted">Brak karnetów</p>'
+  } else {
+    html += packages.map(p => {
+      const d = new Date(p.created_at)
+      const left = Number(p.entries_left||0).toFixed(1).replace('.0','')
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
+        <span>${d.toLocaleDateString('pl-PL')} · ${left}/${p.entries_total} · ${p.price||0} zł</span>
+        <button class="btn btn-secondary" style="background:#ef4444;padding:2px 8px;font-size:14px;" onclick="deletePackage('${p.id}')">×</button>
+      </div>`
+    }).join('')
+  }
+  html += '</div>'
+
+  // Treningi (wszystkie)
+  html += '<div style="margin-bottom:16px;"><strong>Treningi</strong>'
+  if (!trainings?.length) {
+    html += '<p class="muted">Brak treningów</p>'
+  } else {
+    html += trainings.map(t => {
+      const d = new Date(t.trainings.training_date)
+      const status = t.paid ? 'Opłacony' : 'Do zapłaty'
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);">
+        <span>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} · ${t.amount||0} zł · ${status}</span>
+        <button class="btn btn-secondary" style="background:#ef4444;padding:2px 8px;font-size:14px;" onclick="deleteTrainingParticipant('${t.id}')">×</button>
+      </div>`
+    }).join('')
+  }
+  html += '</div>'
+
+  content.innerHTML = html
+}
+
+async function deletePackage(id) {
+  if (!confirm('Usunąć ten karnet?')) return
+  await supabase.from('packages').delete().eq('id', id)
+  openDeleteModal()
+  openClient(currentClientId)
+}
+
+async function deleteTrainingParticipant(id) {
+  if (!confirm('Usunąć ten trening z historii klienta?')) return
+  await supabase.from('training_participants').delete().eq('id', id)
+  openDeleteModal()
+  openClient(currentClientId)
 }
 
 function setType(type) {
