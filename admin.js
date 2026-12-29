@@ -963,6 +963,8 @@ function selectCalDay(dateStr) {
     toggleSokOnDay(dateStr)
   } else if (calMode === 'cykliczne' && window.cyclicDeleteActive) {
     removeCyclicFromDay(dateStr)
+  } else if (calMode === 'cykliczne' && window.cyclicDeleteCycleActive && activeCyclicTemplate) {
+    setDeleteCycleDate(dateStr)
   } else if (calMode === 'cykliczne' && activeCyclicTemplate) {
     applyCyclicToDay(dateStr)
   } else {
@@ -1326,25 +1328,56 @@ function renderCyclicTemplates() {
 
 function setActiveCyclic(id) {
   activeCyclicTemplate = activeCyclicTemplate == id ? null : Number(id)
+  window.deleteCycleFrom = null
+  window.deleteCycleUntil = null
   renderCyclicTemplates()
-  const untilBox = document.getElementById('cyclic-until')
-  if (window.cyclicDeleteCycleActive && activeCyclicTemplate && untilBox) {
-    untilBox.style.display = 'block'
-    untilBox.innerHTML = `
-      <p style="margin:0 0 6px">Usuń cykl – od kiedy do kiedy:</p>
-      <input id="cyclic-del-from" type="date" />
-      <input id="cyclic-del-until" type="date" />
-      <button class="btn btn-primary" style="margin-left:6px" onclick="confirmDeleteCycle()">Usuń</button>
-    `
-  } else if (untilBox) {
-    untilBox.style.display = 'none'
+  if (window.cyclicDeleteCycleActive && activeCyclicTemplate) {
+    showDeleteCycleForm()
   }
 }
 
+function showDeleteCycleForm() {
+  const untilBox = document.getElementById('cyclic-until')
+  if (!untilBox) return
+  untilBox.style.display = 'block'
+  const t = calCyclicTemplates.find(x => x.id == activeCyclicTemplate)
+  untilBox.innerHTML = `
+    <div style="padding:10px;border:1px solid var(--border);border-radius:8px;margin-top:8px;">
+      <p style="margin:0 0 6px"><strong>Usuń cykl: ${t?.name || ''}</strong></p>
+      <p class="muted" style="margin:0 0 8px">Kliknij dzień początkowy i końcowy w kalendarzu albo wybierz daty:</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input id="cyclic-del-from" type="date" value="${window.deleteCycleFrom || ''}" />
+        <input id="cyclic-del-until" type="date" value="${window.deleteCycleUntil || ''}" />
+        <button class="btn btn-primary" onclick="confirmDeleteCycle()">Usuń</button>
+      </div>
+    </div>
+  `
+}
+
+function setDeleteCycleDate(dateStr) {
+  if (!window.deleteCycleFrom) {
+    window.deleteCycleFrom = dateStr
+  } else if (!window.deleteCycleUntil) {
+    window.deleteCycleUntil = dateStr
+    if (window.deleteCycleUntil < window.deleteCycleFrom) {
+      const tmp = window.deleteCycleFrom
+      window.deleteCycleFrom = window.deleteCycleUntil
+      window.deleteCycleUntil = tmp
+    }
+  } else {
+    window.deleteCycleFrom = dateStr
+    window.deleteCycleUntil = null
+  }
+  showDeleteCycleForm()
+  renderCalendar()
+}
+
 function confirmDeleteCycle() {
-  const from = document.getElementById('cyclic-del-from')?.value
-  const until = document.getElementById('cyclic-del-until')?.value
-  if (!from || !until) { alert('Wybierz daty od i do'); return }
+  const fromInput = document.getElementById('cyclic-del-from')
+  const untilInput = document.getElementById('cyclic-del-until')
+  const from = fromInput?.value || window.deleteCycleFrom
+  const until = untilInput?.value || window.deleteCycleUntil
+  if (!from || !until) { alert('Wybierz datę początkową i końcową'); return }
   if (!activeCyclicTemplate) { alert('Najpierw wybierz kafelkę szablonu'); return }
   const tId = Number(activeCyclicTemplate)
   const start = new Date(from + 'T00:00:00')
@@ -1360,6 +1393,8 @@ function confirmDeleteCycle() {
     }
   }
   saveCalendarData()
+  window.deleteCycleFrom = null
+  window.deleteCycleUntil = null
   const untilBox = document.getElementById('cyclic-until')
   if (untilBox) untilBox.style.display = 'none'
   renderCalendar()
