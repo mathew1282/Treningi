@@ -87,8 +87,9 @@ async function loadClients() {
     let extraInfo = ''
     if (pkg && pkg.entries_left > 0 && pkg.price && pkg.entries_total) {
       cardClass = 'has-package'
-      const unitPrice = pkg.price / pkg.entries_total
-      const remainingValue = Math.round(pkg.entries_left * unitPrice)
+      // Pozostała wartość = pozostałe wejścia × aktualna cena za trening klienta
+      const clientPrice = c.price_per_training || 0
+      const remainingValue = Math.round(pkg.entries_left * clientPrice)
       const leftDisplay = Number(pkg.entries_left).toFixed(1).replace('.0','')
       extraInfo = `<span class="package-info">${leftDisplay}/${pkg.entries_total}<br>${remainingValue} zł</span>`
     } else if (debt > 0) {
@@ -129,11 +130,12 @@ async function renderClientTrainings(id) {
   const currentPkg = packages?.[0]
   let pkgInfo = ''
   if (currentPkg && currentPkg.entries_left > 0 && currentPkg.price && currentPkg.entries_total) {
-    // Poprawione obliczenie pozostałej wartości karnetu
-    const unitPrice = currentPkg.price / currentPkg.entries_total
-    const remainingValue = Math.round(currentPkg.entries_left * unitPrice)
+    // Pozostała wartość = pozostałe wejścia × aktualna cena za trening klienta
+    const priceTextRaw = document.getElementById('detail-price').textContent || '0'
+    const clientPrice = parseFloat(priceTextRaw) || 0
+    const remainingValue = Math.round(currentPkg.entries_left * clientPrice)
     const leftDisplay = Number(currentPkg.entries_left).toFixed(1).replace('.0','')
-    pkgInfo = `<span style="color:#4ade80">Karnet: ${leftDisplay}/${currentPkg.entries_total} (${remainingValue} zł)</span>`
+    pkgInfo = `<span class="package-info-big">Karnet: ${leftDisplay}/${currentPkg.entries_total} · pozostało ${remainingValue} zł</span>`
   } else if (toPay > 0) {
     pkgInfo = `<span style="color:#f87171">Do zapłaty: ${toPay.toFixed(0)} zł</span>`
   } else {
@@ -146,8 +148,7 @@ async function renderClientTrainings(id) {
     <span>Cena: <strong>${priceText} zł</strong></span>
     <span>Wszystkie: <strong>${total}</strong></span>
     <span>Ten miesiąc: <strong>${monthSum.toFixed(0)} zł</strong></span>
-    ${pkgInfo ? `<span>${pkgInfo}</span>` : ''}
-  `
+  ` + (pkgInfo ? `<div style="width:100%;">${pkgInfo}</div>` : '')
 
   const tList = document.getElementById('client-trainings')
   if (!trainings?.length) { tList.innerHTML = '<p class="muted">Brak</p>'; return }
