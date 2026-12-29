@@ -59,13 +59,22 @@ async function loadClients() {
   const { data: unpaid } = await supabase.from('training_participants').select('client_id, amount').eq('paid', false)
   const debtMap = {}
   ;(unpaid||[]).forEach(u => { if (u.client_id) debtMap[u.client_id] = (debtMap[u.client_id]||0) + (u.amount||0) })
+
+  // Karnety
+  const { data: packages } = await supabase.from('packages').select('*')
+  const pkgMap = {}
+  ;(packages||[]).forEach(p => {
+    if (!pkgMap[p.client_id] || new Date(p.created_at) > new Date(pkgMap[p.client_id].created_at)) {
+      pkgMap[p.client_id] = p
+    }
+  })
+
   if (!data?.length) { list.innerHTML = '<p class="muted">Brak klientów</p>'; return }
 
-  // Sortuj: najpierw osoby z zaległościami (malejąco po kwocie), potem pozostałe alfabetycznie
   const sorted = [...data].sort((a, b) => {
     const debtA = debtMap[a.id] || 0
     const debtB = debtMap[b.id] || 0
-    if (debtA > 0 && debtB > 0) return debtB - debtA  // większe zaległości wyżej
+    if (debtA > 0 && debtB > 0) return debtB - debtA
     if (debtA > 0 && debtB === 0) return -1
     if (debtA === 0 && debtB > 0) return 1
     return (a.full_name || '').localeCompare(b.full_name || '', 'pl')
@@ -73,10 +82,22 @@ async function loadClients() {
 
   list.innerHTML = sorted.map(c => {
     const debt = debtMap[c.id] || 0
-    return `<div class="client-card ${debt>0?'has-debt':''}" onclick="openClient('${c.id}')">
+    const pkg = pkgMap[c.id]
+    let cardClass = debt > 0 ? 'has-debt' : ''
+    let extraInfo = ''
+    if (pkg && pkg.entries_left > 0 && pkg.price && pkg.entries_total) {
+      cardClass = 'has-package'
+      const unitPrice = pkg.price / pkg.entries_total
+      const remainingValue = Math.round(pkg.entries_left * unitPrice)
+      const leftDisplay = Number(pkg.entries_left).toFixed(1).replace('.0','')
+      extraInfo = `<span class="package-info">${leftDisplay}/${pkg.entries_total}<br>${remainingValue} zł</span>`
+    } else if (debt > 0) {
+      extraInfo = `<span class="debt-amount">${debt.toFixed(0)} zł</span>`
+    }
+    return `<div class="client-card ${cardClass}" onclick="openClient('${c.id}')">
       <strong>${c.full_name}</strong>
       <p class="muted">${c.price_per_training||0} zł / trening</p>
-      ${debt>0 ? `<span class="debt-amount">${debt.toFixed(0)} zł</span>` : ''}
+      ${extraInfo}
     </div>`
   }).join('')
 }
@@ -103,30 +124,30 @@ async function renderClientTrainings(id) {
   const monthSum = (trainings||[]).filter(t => t.trainings.training_date >= mStart && t.trainings.training_date <= mEnd)
     .reduce((s,t)=>s+(t.amount||0),0)
 
-  // Wszystkie karnety klienta
+  // Karnety
   const { data: packages } = await supabase.from('packages').select('*').eq('client_id', id).order('created_at', {ascending:false})
   const currentPkg = packages?.[0]
-  let stats = `<p>Wszystkie: <strong>${total}</strong></p><p>Ten miesiąc: <strong>${monthSum.toFixed(0)} zł</strong></p>`
-
+  let pkgInfo = ''
   if (currentPkg && currentPkg.entries_left > 0 && currentPkg.price && currentPkg.entries_total) {
+    // Poprawione obliczenie pozostałej wartości karnetu
     const unitPrice = currentPkg.price / currentPkg.entries_total
-    const remainingValue = (currentPkg.entries_left * unitPrice).toFixed(0)
+    const remainingValue = Math.round(currentPkg.entries_left * unitPrice)
     const leftDisplay = Number(currentPkg.entries_left).toFixed(1).replace('.0','')
-    stats += `<p style="color:#4ade80">Karnet: ${leftDisplay}/${currentPkg.entries_total} (pozostało ${remainingValue} zł)
-      <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px;margin-left:6px" onclick="togglePackageHistory('${id}')">Historia karnetów</button>
-    </p>
-    <div id="package-history" style="display:none;margin-top:4px;font-size:13px"></div>`
+    pkgInfo = `<span style="color:#4ade80">Karnet: ${leftDisplay}/${currentPkg.entries_total} (${remainingValue} zł)</span>`
   } else if (toPay > 0) {
-    stats += `<p style="color:#f87171">Do zapłaty: ${toPay.toFixed(0)} zł</p>`
+    pkgInfo = `<span style="color:#f87171">Do zapłaty: ${toPay.toFixed(0)} zł</span>`
   } else {
-    stats += `<p style="color:#4ade80">Rozliczony</p>`
+    pkgInfo = `<span style="color:#4ade80">Rozliczony</span>`
   }
 
-  document.getElementById('detail-stats').innerHTML = stats +
-    `<button class="btn btn-secondary" style="margin-top:8px" onclick="togglePaymentHistory('${id}')">Historia płatności</button>` +
-    `<button class="btn btn-secondary" style="margin-top:8px;margin-left:6px" onclick="toggleTrainingHistory('${id}')">Historia treningów</button>` +
-    `<div id="payment-history" style="display:none;margin-top:6px"></div>` +
-    `<div id="training-history" style="display:none;margin-top:6px"></div>`
+  const priceText = (document.getElementById('detail-price').textContent || '').replace(' zł / trening','')
+  document.getElementById('detail-price').textContent = ''  // wyczyść stare miejsce
+  document.getElementById('detail-stats').innerHTML = `
+    <span>Cena: <strong>${priceText} zł</strong></span>
+    <span>Wszystkie: <strong>${total}</strong></span>
+    <span>Ten miesiąc: <strong>${monthSum.toFixed(0)} zł</strong></span>
+    ${pkgInfo ? `<span>${pkgInfo}</span>` : ''}
+  `
 
   const tList = document.getElementById('client-trainings')
   if (!trainings?.length) { tList.innerHTML = '<p class="muted">Brak</p>'; return }
@@ -136,61 +157,127 @@ async function renderClientTrainings(id) {
   }).join('')
 }
 
-async function toggleTrainingHistory(id) {
-  const box = document.getElementById('training-history')
-  if (box.style.display === 'block') { box.style.display = 'none'; return }
+// ===== HISTORIA (nowe okno) =====
+let historyData = { payments: [], trainings: [], packages: [] }
+let historyFilter = { year: null, month: null }
+let historySort = { payments: 'desc', trainings: 'desc', packages: 'desc' }
+
+async function openHistoryModal() {
+  if (!currentClientId) return
+  historyFilter = { year: null, month: null }
+  document.getElementById('history-year-tiles').style.display = 'none'
+  document.getElementById('history-month-tiles').style.display = 'none'
+  document.getElementById('history-filter-info').textContent = ''
+
+  // Pobierz dane
   const { data: trainings } = await supabase.from('training_participants')
-    .select('*, trainings(training_date, type)').eq('client_id', id)
+    .select('*, trainings(training_date, type)').eq('client_id', currentClientId)
     .order('trainings(training_date)', {ascending:false})
-  if (!trainings?.length) { box.innerHTML = '<p class="muted">Brak treningów</p>'; box.style.display = 'block'; return }
 
-  // Grupuj po roku-miesiącu
-  const groups = {}
-  trainings.forEach(t => {
-    const d = new Date(t.trainings.training_date)
-    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
-    if (!groups[key]) groups[key] = []
-    groups[key].push(t)
-  })
+  const { data: packages } = await supabase.from('packages').select('*').eq('client_id', currentClientId)
+    .order('created_at', {ascending:false})
 
+  historyData.trainings = trainings || []
+  historyData.payments = (trainings || []).filter(t => t.paid)
+  historyData.packages = packages || []
+
+  renderHistoryContent()
+  openModal('modal-history')
+}
+
+function renderHistoryContent() {
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
   let html = ''
-  Object.keys(groups).sort().reverse().forEach(key => {
-    const [y, m] = key.split('-')
-    const list = groups[key].map(t => {
-      const d = new Date(t.trainings.training_date)
-      return `<div class="muted">${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} – ${t.amount||0} zł ${t.paid?'(opłacony)':'(do zapłaty)'}</div>`
-    }).join('')
-    html += `<div style="margin-bottom:10px"><strong>${months[parseInt(m)-1]} ${y}</strong>${list}</div>`
-  })
-  box.innerHTML = html
-  box.style.display = 'block'
+
+  // Historia płatności
+  html += renderHistoryTable('Historia płatności', 'payments', historyData.payments, (p) => {
+    const d = new Date(p.trainings.training_date)
+    return `<tr><td>${d.toLocaleDateString('pl-PL')}</td><td>${p.amount||0} zł</td><td>${p.trainings.type||''}</td></tr>`
+  }, ['Data', 'Kwota', 'Typ'])
+
+  // Historia treningów
+  html += renderHistoryTable('Historia treningów', 'trainings', historyData.trainings, (t) => {
+    const d = new Date(t.trainings.training_date)
+    return `<tr><td>${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}</td><td>${t.amount||0} zł</td><td>${t.paid?'Opłacony':'Do zapłaty'}</td><td>${t.trainings.type||''}</td></tr>`
+  }, ['Data', 'Kwota', 'Status', 'Typ'])
+
+  // Historia karnetów
+  html += renderHistoryTable('Historia karnetów', 'packages', historyData.packages, (pkg) => {
+    const d = new Date(pkg.created_at)
+    const unit = pkg.entries_total ? (pkg.price / pkg.entries_total) : 0
+    const leftVal = Math.round((pkg.entries_left || 0) * unit)
+    return `<tr><td>${d.toLocaleDateString('pl-PL')}</td><td>${pkg.entries_total}</td><td>${Number(pkg.entries_left||0).toFixed(1).replace('.0','')}</td><td>${pkg.price||0} zł</td><td>${leftVal} zł</td></tr>`
+  }, ['Data', 'Wejścia', 'Pozostało', 'Cena', 'Pozostała wartość'])
+
+  document.getElementById('history-content').innerHTML = html
 }
 
-async function togglePackageHistory(id) {
-  const box = document.getElementById('package-history')
-  if (box.style.display === 'block') { box.style.display = 'none'; return }
-  // Treningi opłacone z karnetu (paid=true)
-  const { data } = await supabase.from('training_participants')
-    .select('amount, trainings(training_date, type)').eq('client_id', id).eq('paid', true)
-    .order('trainings(training_date)', {ascending:false})
-  if (!data?.length) {
-    box.innerHTML = '<p class="muted">Brak treningów pobranych z karnetu</p>'
-  } else {
-    box.innerHTML = data.map(p => {
-      const d = new Date(p.trainings.training_date)
-      return `<div class="muted">${d.toLocaleDateString('pl-PL')} ${d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})} – ${p.amount} zł (${p.trainings.type})</div>`
-    }).join('')
+function renderHistoryTable(title, key, data, rowFn, headers) {
+  let filtered = data
+  if (historyFilter.year) {
+    filtered = filtered.filter(item => {
+      const dateStr = item.trainings?.training_date || item.created_at
+      if (!dateStr) return false
+      const d = new Date(dateStr)
+      if (d.getFullYear() !== historyFilter.year) return false
+      if (historyFilter.month !== null && d.getMonth() !== historyFilter.month) return false
+      return true
+    })
   }
-  box.style.display = 'block'
+  if (historySort[key] === 'asc') filtered = [...filtered].reverse()
+
+  const headerHtml = headers.map(h => `<th style="text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);">${h}</th>`).join('')
+  const rows = filtered.map(rowFn).join('') || '<tr><td colspan="5" class="muted" style="padding:8px;">Brak danych</td></tr>'
+
+  return `<div style="margin-bottom:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <strong>${title}</strong>
+      <button class="btn btn-secondary" style="padding:2px 8px;font-size:11px;" onclick="toggleHistorySort('${key}')">Sortuj ${historySort[key]==='desc'?'↓':'↑'}</button>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <thead><tr>${headerHtml}</tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`
 }
 
-async function togglePaymentHistory(id) {
-  const box = document.getElementById('payment-history')
-  if (box.style.display === 'block') { box.style.display = 'none'; return }
-  const { data } = await supabase.from('training_participants').select('amount, trainings(training_date)').eq('client_id',id).eq('paid',true).order('trainings(training_date)',{ascending:false}).limit(12)
-  box.innerHTML = (data||[]).map(p => `<div class="muted">${new Date(p.trainings.training_date).toLocaleDateString('pl-PL')} – ${p.amount} zł</div>`).join('') || '<p class="muted">Brak</p>'
-  box.style.display = 'block'
+function toggleHistorySort(key) {
+  historySort[key] = historySort[key] === 'desc' ? 'asc' : 'desc'
+  renderHistoryContent()
+}
+
+function openHistoryYearSort() {
+  const years = new Set()
+  ;[...historyData.trainings, ...historyData.packages].forEach(item => {
+    const dateStr = item.trainings?.training_date || item.created_at
+    if (dateStr) years.add(new Date(dateStr).getFullYear())
+  })
+  const yearList = [...years].sort((a,b)=>b-a)
+  const box = document.getElementById('history-year-tiles')
+  if (box.style.display === 'block') { box.style.display = 'none'; document.getElementById('history-month-tiles').style.display='none'; return }
+  box.innerHTML = yearList.map(y => `<div class="client-tile" onclick="selectHistoryYear(${y})">${y}</div>`).join('')
+  box.style.display = 'flex'
+  document.getElementById('history-month-tiles').style.display = 'none'
+}
+
+function selectHistoryYear(year) {
+  historyFilter.year = year
+  historyFilter.month = null
+  const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
+  const box = document.getElementById('history-month-tiles')
+  box.innerHTML = months.map((m,i) => `<div class="client-tile" onclick="selectHistoryMonth(${i})">${m}</div>`).join('')
+  box.style.display = 'flex'
+  document.getElementById('history-year-tiles').style.display = 'none'
+  document.getElementById('history-filter-info').textContent = `Filtrowanie: ${year}`
+  renderHistoryContent()
+}
+
+function selectHistoryMonth(month) {
+  historyFilter.month = month
+  const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
+  document.getElementById('history-filter-info').textContent = `Filtrowanie: ${months[month]} ${historyFilter.year}`
+  document.getElementById('history-month-tiles').style.display = 'none'
+  renderHistoryContent()
 }
 
 function setType(type) {
