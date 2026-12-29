@@ -1325,40 +1325,45 @@ function renderCyclicTemplates() {
 }
 
 function setActiveCyclic(id) {
-  activeCyclicTemplate = activeCyclicTemplate == id ? null : id
+  activeCyclicTemplate = activeCyclicTemplate == id ? null : Number(id)
   renderCyclicTemplates()
-  if (window.cyclicDeleteCycleActive && activeCyclicTemplate) {
-    const untilBox = document.getElementById('cyclic-until')
-    if (untilBox) {
-      untilBox.style.display = 'block'
-      untilBox.innerHTML = `
-        <p style="margin:0 0 6px">Usuń cykl – od kiedy do kiedy:</p>
-        <input id="cyclic-del-from" type="date" />
-        <input id="cyclic-del-until" type="date" />
-        <button class="btn btn-primary" style="margin-left:6px" onclick="confirmDeleteCycle()">Usuń</button>
-      `
-    }
+  const untilBox = document.getElementById('cyclic-until')
+  if (window.cyclicDeleteCycleActive && activeCyclicTemplate && untilBox) {
+    untilBox.style.display = 'block'
+    untilBox.innerHTML = `
+      <p style="margin:0 0 6px">Usuń cykl – od kiedy do kiedy:</p>
+      <input id="cyclic-del-from" type="date" />
+      <input id="cyclic-del-until" type="date" />
+      <button class="btn btn-primary" style="margin-left:6px" onclick="confirmDeleteCycle()">Usuń</button>
+    `
+  } else if (untilBox) {
+    untilBox.style.display = 'none'
   }
 }
 
 function confirmDeleteCycle() {
-  const from = document.getElementById('cyclic-del-from').value
-  const until = document.getElementById('cyclic-del-until').value
-  if (!from || !until) { alert('Wybierz daty'); return }
-  const tId = activeCyclicTemplate
-  const start = new Date(from)
-  const end = new Date(until)
+  const from = document.getElementById('cyclic-del-from')?.value
+  const until = document.getElementById('cyclic-del-until')?.value
+  if (!from || !until) { alert('Wybierz daty od i do'); return }
+  if (!activeCyclicTemplate) { alert('Najpierw wybierz kafelkę szablonu'); return }
+  const tId = Number(activeCyclicTemplate)
+  const start = new Date(from + 'T00:00:00')
+  const end = new Date(until + 'T23:59:59')
+  let removed = 0
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
     const ds = toLocalDate(d)
     if (calCyclicExclusions[ds]) {
-      calCyclicExclusions[ds] = calCyclicExclusions[ds].filter(e => e.templateId != tId)
+      const before = calCyclicExclusions[ds].length
+      calCyclicExclusions[ds] = calCyclicExclusions[ds].filter(e => Number(e.templateId) !== tId)
+      if (calCyclicExclusions[ds].length < before) removed++
       if (!calCyclicExclusions[ds].length) delete calCyclicExclusions[ds]
     }
   }
   saveCalendarData()
-  document.getElementById('cyclic-until').style.display = 'none'
+  const untilBox = document.getElementById('cyclic-until')
+  if (untilBox) untilBox.style.display = 'none'
   renderCalendar()
-  alert('Usunięto cykl w wybranym zakresie')
+  alert(removed ? `Usunięto cykl z ${removed} dni` : 'Brak wykluczeń tego szablonu w wybranym zakresie')
 }
 
 function applyCyclicToDay(dateStr) {
