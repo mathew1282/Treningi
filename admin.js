@@ -844,24 +844,40 @@ function toggleTheme() {
 if (localStorage.getItem('theme')==='light') document.body.classList.add('light')
 
 // ========== KALENDARZ ==========
-let calYear, calMonth, selectedDate = null, selectedClientsCal = new Set()
+let calYear, calMonth, selectedDate = null
+let calMode = null // 'klienci' | 'sok' | 'cykliczne'
 let calTemplates = []
-let calMarks = {} // { "2026-12-21": color }
+let calMarks = {} // { date: templateId }
+let calClientBookings = {} // { date: [{ clientId, name, time }] }
+let calCyclicTemplates = []
+let calCyclicExclusions = {} // { date: [{ templateId, name, start, end }] }
+let selectedClientsCal = new Set()
+let activeSokTemplate = null
+let activeCyclicTemplate = null
 
 async function loadCalendarData() {
   const { data } = await supabase.from('calendar_data').select('id, data')
   if (data) {
     const marks = data.find(d => d.id === 'marks')
     const templates = data.find(d => d.id === 'templates')
+    const bookings = data.find(d => d.id === 'client_bookings')
+    const cyclicT = data.find(d => d.id === 'cyclic_templates')
+    const cyclicE = data.find(d => d.id === 'cyclic_exclusions')
     if (marks) calMarks = marks.data || {}
     if (templates) calTemplates = templates.data || []
+    if (bookings) calClientBookings = bookings.data || {}
+    if (cyclicT) calCyclicTemplates = cyclicT.data || []
+    if (cyclicE) calCyclicExclusions = cyclicE.data || {}
   }
 }
 
 async function saveCalendarData() {
   const { error } = await supabase.from('calendar_data').upsert([
     { id: 'marks', data: calMarks },
-    { id: 'templates', data: calTemplates }
+    { id: 'templates', data: calTemplates },
+    { id: 'client_bookings', data: calClientBookings },
+    { id: 'cyclic_templates', data: calCyclicTemplates },
+    { id: 'cyclic_exclusions', data: calCyclicExclusions }
   ])
   if (error) {
     console.error('Błąd zapisu kalendarza:', error)
@@ -875,7 +891,16 @@ async function initCalendar() {
   calMonth = now.getMonth()
   await loadCalendarData()
   renderCalendar()
-  document.getElementById('cal-yellow-dot').onclick = toggleTemplatesPanel
+  renderCalBelow()
+}
+
+function setCalMode(mode) {
+  calMode = calMode === mode ? null : mode
+  activeSokTemplate = null
+  activeCyclicTemplate = null
+  selectedClientsCal.clear()
+  selectedDate = null
+  renderCalendar()
   renderCalBelow()
 }
 
@@ -887,17 +912,26 @@ function renderCalendar() {
 
   const first = new Date(calYear, calMonth, 1)
   const last = new Date(calYear, calMonth + 1, 0)
-  const startDay = (first.getDay() + 6) % 7 // poniedziałek = 0
+  const startDay = (first.getDay() + 6) % 7
   let html = ['Pn','Wt','Śr','Cz','Pt','So','Nd'].map(d => `<div style="text-align:center;font-weight:600;padding:4px;color:var(--muted)">${d}</div>`).join('')
 
   for (let i = 0; i < startDay; i++) html += `<div></div>`
 
   for (let d = 1; d <= last.getDate(); d++) {
     const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`
-    const mark = calMarks[dateStr]
+    const markId = calMarks[dateStr]
+    const template = calTemplates.find(t => t.id == markId)
+    const bg = template ? template.color : 'transparent'
     const isSelected = selectedDate === dateStr
-    const bg = mark ? (typeof mark === 'string' ? mark : '#facc15') : 'transparent'
-    html += `<div onclick="selectCalDay('${dateStr}')" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;background:${bg};color:${bg==='transparent'?'var(--text)':'#000'};font-weight:${isSelected?'700':'500'};outline:${isSelected?'2px solid #e11d48':'none'};">${d}</div>`
+    const bookings = calClientBookings[dateStr] || []
+    const bookingText = bookings.map(b => `${b.time} ${b.name.split(' ')[0]}`).join('<br>')
+    const hasCyclic = (calCyclicExclusions[dateStr] || []).length > 0
+
+    html += `<div onclick="selectCalDay('${dateStr}')" style="aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;background:${bg};color:${bg==='transparent'?'var(--text)':'#000'};font-weight:${isSelected?'700':'500'};outline:${isSelected?'2px solid #e11d48':'none'};font-size:11px;position:relative;padding:2px;">
+      <div style="font-size:13px;">${d}</div>
+      ${bookingText ? `<div style="font-size:8px;line-height:1.1;text-align:center;max-width:100%;overflow:hidden;">${bookingText}</div>` : ''}
+      ${hasCyclic ? `<div style="position:absolute;top:2px;right:2px;width:6px;height:6px;background:#ef4444;border-radius:50%;"></div>` : ''}
+    </div>`
   }
   grid.innerHTML = html
 }
@@ -907,28 +941,69 @@ function calNext() { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++ } 
 
 function selectCalDay(dateStr) {
   selectedDate = dateStr
-  selectedClientsCal.clear()
   renderCalendar()
-  renderCalBelow()
+
+  if (calMode === 'klienci' && selectedClientsCal.size > 0) {
+    showTimePicker(dateStr)
+  } else if (calMode === 'sok' && activeSokTemplate) {
+    toggleSokOnDay(dateStr)
+  } else if (calMode === 'cykliczne' && activeCyclicTemplate) {
+    applyCyclicToDay(dateStr)
+  } else {
+    renderCalBelow()
+  }
 }
 
 function renderCalBelow() {
   const box = document.getElementById('cal-below')
-  if (selectedDate) {
+  if (calMode === 'klienci') {
     box.innerHTML = `
-      <h3 style="margin:0 0 8px">Klienci – ${selectedDate}</h3>
+      <h3 style="margin:0 0 8px">Wybierz klientów</h3>
       <div id="cal-clients" class="tiles"></div>
-      <button id="btn-save-cal-training" class="btn btn-primary" style="display:none;margin-top:10px" onclick="saveCalTraining()">Zapisz trening</button>
+      <div id="cal-time-picker" style="display:none;margin-top:10px;"></div>
     `
     renderCalClients()
-  } else {
+  } else if (calMode === 'sok') {
     box.innerHTML = `
-      <div class="btn-row">
-        <button class="btn btn-secondary" onclick="showCalEarnings()">Zarobek</button>
-        <button class="btn btn-secondary" onclick="showCalTrainingsToSave()">Treningi</button>
+      <h3 style="margin:0 0 8px">Szablony SOK</h3>
+      <div id="sok-templates" class="tiles" style="margin-bottom:8px;"></div>
+      <button class="btn btn-primary" onclick="openSokForm()">Dodaj szablon</button>
+      <div id="sok-form" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;">
+        <input id="sok-name" placeholder="Nazwa" />
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px;">
+          <input id="sok-start" type="time" style="width:auto" />
+          <input id="sok-end" type="time" style="width:auto" />
+          <input id="sok-color" type="color" value="#facc15" style="width:50px" />
+        </div>
+        <div style="margin-top:8px;">
+          <button class="btn btn-primary" onclick="saveSokTemplate()">Zapisz</button>
+          <button class="btn btn-secondary" onclick="document.getElementById('sok-form').style.display='none'">Anuluj</button>
+        </div>
       </div>
-      <div id="cal-extra"></div>
     `
+    renderSokTemplates()
+  } else if (calMode === 'cykliczne') {
+    box.innerHTML = `
+      <h3 style="margin:0 0 8px">Szablony cykliczne (zajęcia grupowe)</h3>
+      <div id="cyclic-templates" class="tiles" style="margin-bottom:8px;"></div>
+      <button class="btn btn-primary" onclick="openCyclicForm()">Dodaj szablon</button>
+      <div id="cyclic-form" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;">
+        <input id="cyclic-name" placeholder="Nazwa (np. Grupa wtorek)" />
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px;">
+          <input id="cyclic-start" type="time" style="width:auto" />
+          <input id="cyclic-end" type="time" style="width:auto" />
+        </div>
+        <label style="display:block;margin:8px 0;"><input type="checkbox" id="cyclic-repeat" /> Powtórz cyklicznie</label>
+        <div>
+          <button class="btn btn-primary" onclick="saveCyclicTemplate()">Zapisz</button>
+          <button class="btn btn-secondary" onclick="document.getElementById('cyclic-form').style.display='none'">Anuluj</button>
+        </div>
+      </div>
+      <div id="cyclic-until" style="display:none;margin-top:10px;"></div>
+    `
+    renderCyclicTemplates()
+  } else {
+    box.innerHTML = ''
   }
 }
 
@@ -939,7 +1014,6 @@ async function renderCalClients() {
   el.innerHTML = (data||[]).map(c => `
     <div class="client-tile ${selectedClientsCal.has(c.id)?'selected':''}" onclick="toggleCalClient('${c.id}')">${c.full_name}</div>
   `).join('')
-  document.getElementById('btn-save-cal-training').style.display = selectedClientsCal.size ? 'inline-block' : 'none'
 }
 
 function toggleCalClient(id) {
@@ -947,108 +1021,137 @@ function toggleCalClient(id) {
   renderCalClients()
 }
 
-async function saveCalTraining() {
-  const time = prompt('Podaj godzinę (HH:MM):', '18:00')
-  if (!time || !/^\d{2}:\d{2}$/.test(time)) { alert('Niepoprawna godzina'); return }
-  const dateTime = selectedDate + 'T' + time
-  // Prosty zapis jako trening indywidualny / grupa
-  const type = selectedClientsCal.size > 1 ? 'grupa' : 'indywidualny'
-  const price = type === 'grupa' ? 130 : 100
-  const { data: tr, error } = await supabase.from('trainings').insert({
-    training_date: dateTime, type, total_price: price
-  }).select().single()
-  if (error) { alert(error.message); return }
-  const amount = price / selectedClientsCal.size
+function showTimePicker(dateStr) {
+  const box = document.getElementById('cal-time-picker')
+  if (!box) return
+  box.style.display = 'block'
+  box.innerHTML = `
+    <p style="margin:0 0 6px">Godzina dla ${dateStr}:</p>
+    <input id="cal-time" type="time" value="18:00" style="width:auto" />
+    <button class="btn btn-primary" style="margin-left:6px" onclick="saveClientBooking('${dateStr}')">Zapisz</button>
+  `
+}
+
+async function saveClientBooking(dateStr) {
+  const time = document.getElementById('cal-time').value
+  if (!time || !selectedClientsCal.size) return
+  if (!calClientBookings[dateStr]) calClientBookings[dateStr] = []
+  const { data: clients } = await supabase.from('profiles').select('id, full_name').eq('role','client')
   for (const cid of selectedClientsCal) {
-    await supabase.from('training_participants').insert({ training_id: tr.id, client_id: cid, amount, paid: false })
+    const name = clients?.find(c => c.id === cid)?.full_name || 'Klient'
+    calClientBookings[dateStr].push({ clientId: cid, name, time })
   }
-  alert('Zapisano trening')
+  await saveCalendarData()
   selectedDate = null
-  selectedClientsCal.clear()
   renderCalendar()
   renderCalBelow()
-  loadTrainings()
 }
 
-function showCalEarnings() {
-  // Proste sumowanie z istniejących treningów (można rozwinąć)
-  document.getElementById('cal-extra').innerHTML = '<p class="muted">Zarobek z kalendarza – wkrótce pełne obliczenie na podstawie zapisanych dni.</p>'
-}
+function openSokForm() { document.getElementById('sok-form').style.display = 'block' }
 
-function showCalTrainingsToSave() {
-  document.getElementById('cal-extra').innerHTML = '<p class="muted">Lista odbytych treningów do zapisania – wkrótce.</p>'
-}
-
-function toggleTemplatesPanel() {
-  const box = document.getElementById('cal-below')
-  if (box.dataset.templates === '1') {
-    box.dataset.templates = '0'
-    renderCalBelow()
-    return
-  }
-  box.dataset.templates = '1'
-  box.innerHTML = `
-    <h3>Szablony zmian</h3>
-    <div class="btn-row">
-      <button class="btn btn-secondary" onclick="addTemplate('night')">1. Nie prowadzę (noc)</button>
-      <button class="btn btn-primary" onclick="openAddShift()">2. Dodaj zmianę SOK</button>
-      <button class="btn btn-secondary" onclick="addTemplate('available')">3. Godziny dostępne na treningi</button>
-    </div>
-    <div id="templates-list" class="tiles" style="margin-top:10px"></div>
-    <div id="shift-form" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <input id="shift-start" type="time" style="width:auto" />
-        <input id="shift-end" type="time" style="width:auto" />
-        <input id="shift-color" type="color" value="#facc15" style="width:50px" />
-        <input id="shift-name" placeholder="Nazwa" style="flex:1;min-width:120px" />
-        <button class="btn btn-primary" onclick="saveShift()">Zapisz</button>
-        <button class="btn btn-secondary" onclick="document.getElementById('shift-form').style.display='none'">Anuluj</button>
-      </div>
-    </div>
-  `
-  renderTemplates()
-}
-
-function openAddShift() { document.getElementById('shift-form').style.display = 'block' }
-
-function saveShift() {
-  const name = document.getElementById('shift-name').value.trim() || 'Zmiana'
-  const color = document.getElementById('shift-color').value
-  const start = document.getElementById('shift-start').value
-  const end = document.getElementById('shift-end').value
-  calTemplates.push({ id: Date.now(), name, color, start, end, type: 'shift' })
+function saveSokTemplate() {
+  const name = document.getElementById('sok-name').value.trim() || 'Szablon'
+  const color = document.getElementById('sok-color').value
+  const start = document.getElementById('sok-start').value
+  const end = document.getElementById('sok-end').value
+  calTemplates.push({ id: Date.now(), name, color, start, end })
   saveCalendarData()
-  renderTemplates()
-  document.getElementById('shift-form').style.display = 'none'
+  renderSokTemplates()
+  document.getElementById('sok-form').style.display = 'none'
 }
 
-function addTemplate(kind) {
-  const presets = {
-    night: { name: 'Nie prowadzę', color: '#64748b', type: 'night' },
-    available: { name: 'Dostępny na treningi', color: '#22c55e', type: 'available' }
-  }
-  const p = presets[kind]
-  calTemplates.push({ id: Date.now(), ...p })
-  saveCalendarData()
-  renderTemplates()
-}
-
-function renderTemplates() {
-  const el = document.getElementById('templates-list')
+function renderSokTemplates() {
+  const el = document.getElementById('sok-templates')
   if (!el) return
   el.innerHTML = calTemplates.map(t => `
-    <div class="client-tile" style="background:${t.color};color:#000;min-width:100px" onclick="applyTemplate('${t.id}')">${t.name}</div>
+    <div class="client-tile ${activeSokTemplate==t.id?'selected':''}" style="background:${t.color};color:#000;min-width:100px" onclick="setActiveSok('${t.id}')">${t.name}</div>
   `).join('') || '<p class="muted">Brak szablonów</p>'
 }
 
-function applyTemplate(id) {
-  if (!selectedDate) { alert('Najpierw kliknij dzień w kalendarzu'); return }
-  const t = calTemplates.find(x => x.id == id)
-  if (!t) return
-  calMarks[selectedDate] = t.color
+function setActiveSok(id) {
+  activeSokTemplate = activeSokTemplate == id ? null : id
+  renderSokTemplates()
+}
+
+function toggleSokOnDay(dateStr) {
+  if (calMarks[dateStr] == activeSokTemplate) {
+    delete calMarks[dateStr]
+  } else {
+    calMarks[dateStr] = activeSokTemplate
+  }
   saveCalendarData()
   renderCalendar()
-  alert('Zastosowano szablon na ' + selectedDate)
+}
+
+function openCyclicForm() { document.getElementById('cyclic-form').style.display = 'block' }
+
+function saveCyclicTemplate() {
+  const name = document.getElementById('cyclic-name').value.trim() || 'Grupa'
+  const start = document.getElementById('cyclic-start').value
+  const end = document.getElementById('cyclic-end').value
+  const cyclic = document.getElementById('cyclic-repeat').checked
+  calCyclicTemplates.push({ id: Date.now(), name, start, end, cyclic })
+  saveCalendarData()
+  renderCyclicTemplates()
+  document.getElementById('cyclic-form').style.display = 'none'
+}
+
+function renderCyclicTemplates() {
+  const el = document.getElementById('cyclic-templates')
+  if (!el) return
+  el.innerHTML = calCyclicTemplates.map(t => `
+    <div class="client-tile ${activeCyclicTemplate==t.id?'selected':''}" style="min-width:100px" onclick="setActiveCyclic('${t.id}')">${t.name}<br><small>${t.start}-${t.end}</small></div>
+  `).join('') || '<p class="muted">Brak szablonów</p>'
+}
+
+function setActiveCyclic(id) {
+  activeCyclicTemplate = activeCyclicTemplate == id ? null : id
+  renderCyclicTemplates()
+}
+
+function applyCyclicToDay(dateStr) {
+  const t = calCyclicTemplates.find(x => x.id == activeCyclicTemplate)
+  if (!t) return
+  const untilBox = document.getElementById('cyclic-until')
+  if (t.cyclic) {
+    untilBox.style.display = 'block'
+    untilBox.innerHTML = `
+      <p style="margin:0 0 6px">Do kiedy powtarzać (${dateStr}):</p>
+      <input id="cyclic-until-date" type="date" />
+      <button class="btn btn-primary" style="margin-left:6px" onclick="confirmCyclic('${dateStr}')">Zastosuj</button>
+    `
+  } else {
+    addCyclicExclusion(dateStr, t)
+    saveCalendarData()
+    renderCalendar()
+  }
+}
+
+function confirmCyclic(startDate) {
+  const until = document.getElementById('cyclic-until-date').value
+  if (!until) { alert('Wybierz datę'); return }
+  const t = calCyclicTemplates.find(x => x.id == activeCyclicTemplate)
+  if (!t) return
+  const start = new Date(startDate)
+  const end = new Date(until)
+  const dayOfWeek = start.getDay()
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    if (d.getDay() === dayOfWeek) {
+      const ds = toLocalDate(d)
+      addCyclicExclusion(ds, t)
+    }
+  }
+  saveCalendarData()
+  document.getElementById('cyclic-until').style.display = 'none'
+  renderCalendar()
+}
+
+function addCyclicExclusion(dateStr, t) {
+  if (!calCyclicExclusions[dateStr]) calCyclicExclusions[dateStr] = []
+  const exists = calCyclicExclusions[dateStr].some(e => e.templateId == t.id)
+  if (!exists) {
+    calCyclicExclusions[dateStr].push({ templateId: t.id, name: t.name, start: t.start, end: t.end })
+  }
 }
 
 // Wywołaj przy wejściu w kalendarz
