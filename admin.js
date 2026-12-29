@@ -845,13 +845,35 @@ if (localStorage.getItem('theme')==='light') document.body.classList.add('light'
 
 // ========== KALENDARZ ==========
 let calYear, calMonth, selectedDate = null, selectedClientsCal = new Set()
-let calTemplates = JSON.parse(localStorage.getItem('calTemplates') || '[]')
-let calMarks = JSON.parse(localStorage.getItem('calMarks') || '{}') // { "2026-12-21": templateId or color }
+let calTemplates = []
+let calMarks = {} // { "2026-12-21": color }
 
-function initCalendar() {
+async function loadCalendarData() {
+  const { data } = await supabase.from('calendar_data').select('id, data')
+  if (data) {
+    const marks = data.find(d => d.id === 'marks')
+    const templates = data.find(d => d.id === 'templates')
+    if (marks) calMarks = marks.data || {}
+    if (templates) calTemplates = templates.data || []
+  }
+}
+
+async function saveCalendarData() {
+  const { error } = await supabase.from('calendar_data').upsert([
+    { id: 'marks', data: calMarks },
+    { id: 'templates', data: calTemplates }
+  ])
+  if (error) {
+    console.error('Błąd zapisu kalendarza:', error)
+    alert('Nie udało się zapisać kalendarza: ' + error.message)
+  }
+}
+
+async function initCalendar() {
   const now = new Date()
   calYear = now.getFullYear()
   calMonth = now.getMonth()
+  await loadCalendarData()
   renderCalendar()
   document.getElementById('cal-yellow-dot').onclick = toggleTemplatesPanel
   renderCalBelow()
@@ -995,7 +1017,7 @@ function saveShift() {
   const start = document.getElementById('shift-start').value
   const end = document.getElementById('shift-end').value
   calTemplates.push({ id: Date.now(), name, color, start, end, type: 'shift' })
-  localStorage.setItem('calTemplates', JSON.stringify(calTemplates))
+  saveCalendarData()
   renderTemplates()
   document.getElementById('shift-form').style.display = 'none'
 }
@@ -1007,7 +1029,7 @@ function addTemplate(kind) {
   }
   const p = presets[kind]
   calTemplates.push({ id: Date.now(), ...p })
-  localStorage.setItem('calTemplates', JSON.stringify(calTemplates))
+  saveCalendarData()
   renderTemplates()
 }
 
@@ -1024,7 +1046,7 @@ function applyTemplate(id) {
   const t = calTemplates.find(x => x.id == id)
   if (!t) return
   calMarks[selectedDate] = t.color
-  localStorage.setItem('calMarks', JSON.stringify(calMarks))
+  saveCalendarData()
   renderCalendar()
   alert('Zastosowano szablon na ' + selectedDate)
 }
