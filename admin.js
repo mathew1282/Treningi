@@ -961,6 +961,8 @@ function selectCalDay(dateStr) {
     showTimePicker(dateStr)
   } else if (calMode === 'sok' && activeSokTemplate) {
     toggleSokOnDay(dateStr)
+  } else if (calMode === 'cykliczne' && window.cyclicDeleteActive) {
+    removeCyclicFromDay(dateStr)
   } else if (calMode === 'cykliczne' && activeCyclicTemplate) {
     applyCyclicToDay(dateStr)
   } else {
@@ -1008,7 +1010,11 @@ function renderCalBelow() {
     box.innerHTML = `
       <h3 style="margin:0 0 8px">Szablony cykliczne (zajęcia grupowe)</h3>
       <div id="cyclic-templates" class="tiles" style="margin-bottom:8px;"></div>
-      <div class="client-tile ${window.cyclicRepeatActive?'selected':''}" style="border-width:3px;min-width:140px;margin-bottom:8px;" onclick="toggleCyclicRepeat()">Powtórz cyklicznie</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <div class="client-tile ${window.cyclicRepeatActive?'selected':''}" style="border-width:3px;min-width:140px;" onclick="toggleCyclicRepeat()">Powtórz cyklicznie</div>
+        <div class="client-tile ${window.cyclicDeleteActive?'selected':''}" style="border-width:3px;min-width:80px;background:#ef4444;color:#fff;" onclick="toggleCyclicDelete()">Usuń</div>
+        <div class="client-tile ${window.cyclicDeleteCycleActive?'selected':''}" style="border-width:3px;min-width:100px;background:#b91c1c;color:#fff;" onclick="toggleCyclicDeleteCycle()">Usuń cykl</div>
+      </div>
       <button class="btn btn-primary" onclick="openCyclicForm()">Dodaj szablon</button>
       <div id="cyclic-form" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;">
         <input id="cyclic-name" placeholder="Nazwa (np. Grupa wtorek)" />
@@ -1286,7 +1292,28 @@ function saveCyclicTemplate() {
 
 function toggleCyclicRepeat() {
   window.cyclicRepeatActive = !window.cyclicRepeatActive
+  if (window.cyclicRepeatActive) { window.cyclicDeleteActive = false; window.cyclicDeleteCycleActive = false }
   renderCalBelow()
+}
+
+function toggleCyclicDelete() {
+  window.cyclicDeleteActive = !window.cyclicDeleteActive
+  if (window.cyclicDeleteActive) { window.cyclicRepeatActive = false; window.cyclicDeleteCycleActive = false }
+  renderCalBelow()
+}
+
+function toggleCyclicDeleteCycle() {
+  window.cyclicDeleteCycleActive = !window.cyclicDeleteCycleActive
+  if (window.cyclicDeleteCycleActive) { window.cyclicRepeatActive = false; window.cyclicDeleteActive = false }
+  renderCalBelow()
+}
+
+function removeCyclicFromDay(dateStr) {
+  if (calCyclicExclusions[dateStr]) {
+    delete calCyclicExclusions[dateStr]
+    saveCalendarData()
+    renderCalendar()
+  }
 }
 
 function renderCyclicTemplates() {
@@ -1300,6 +1327,38 @@ function renderCyclicTemplates() {
 function setActiveCyclic(id) {
   activeCyclicTemplate = activeCyclicTemplate == id ? null : id
   renderCyclicTemplates()
+  if (window.cyclicDeleteCycleActive && activeCyclicTemplate) {
+    const untilBox = document.getElementById('cyclic-until')
+    if (untilBox) {
+      untilBox.style.display = 'block'
+      untilBox.innerHTML = `
+        <p style="margin:0 0 6px">Usuń cykl – od kiedy do kiedy:</p>
+        <input id="cyclic-del-from" type="date" />
+        <input id="cyclic-del-until" type="date" />
+        <button class="btn btn-primary" style="margin-left:6px" onclick="confirmDeleteCycle()">Usuń</button>
+      `
+    }
+  }
+}
+
+function confirmDeleteCycle() {
+  const from = document.getElementById('cyclic-del-from').value
+  const until = document.getElementById('cyclic-del-until').value
+  if (!from || !until) { alert('Wybierz daty'); return }
+  const tId = activeCyclicTemplate
+  const start = new Date(from)
+  const end = new Date(until)
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const ds = toLocalDate(d)
+    if (calCyclicExclusions[ds]) {
+      calCyclicExclusions[ds] = calCyclicExclusions[ds].filter(e => e.templateId != tId)
+      if (!calCyclicExclusions[ds].length) delete calCyclicExclusions[ds]
+    }
+  }
+  saveCalendarData()
+  document.getElementById('cyclic-until').style.display = 'none'
+  renderCalendar()
+  alert('Usunięto cykl w wybranym zakresie')
 }
 
 function applyCyclicToDay(dateStr) {
