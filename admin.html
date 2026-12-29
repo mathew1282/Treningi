@@ -83,6 +83,7 @@
     </div>
     <div style="text-align:center;margin-top:10px;">
       <button class="btn btn-secondary" onclick="openHistoryModal()">Historia</button>
+      <button class="btn btn-secondary" style="background:#ef4444;" onclick="openDeleteModal()">Usuń</button>
     </div>
     <div id="client-trainings" style="margin-top:16px;"></div>
   </div>
@@ -164,6 +165,14 @@
     <div id="history-month-tiles" class="tiles" style="display:none;margin-bottom:8px;"></div>
     <div id="history-filter-info" class="muted" style="margin-bottom:8px;"></div>
     <div id="history-content"></div>
+  </div></div>
+
+  <div id="modal-delete" class="modal"><div class="modal-box" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0">Usuń</h3>
+      <button class="btn btn-secondary" onclick="closeModal('modal-delete')">Zamknij</button>
+    </div>
+    <div id="delete-content"></div>
   </div></div>
 
   <script src="admin.js"></script>
