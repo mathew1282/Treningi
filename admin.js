@@ -626,6 +626,7 @@ async function loadStats() {
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth()
   window.statsYear = window.statsYear || currentYear
+  if (window.statsYear > currentYear || window.statsYear < 2026) window.statsYear = currentYear
   const year = window.statsYear
   const { data: trainings } = await supabase.from('trainings')
     .select('id, type, total_price, training_date, training_participants(client_id, amount, paid, profiles(full_name))')
@@ -661,7 +662,9 @@ async function loadStats() {
   const fhTotal = all.filter(t=>t.type==='fh').length
   const treTotal = all.filter(t=>t.type==='tre').length
   const clubFee = (indTotal + grpTotal) * 30
-  let yearTabs = [currentYear, currentYear+1].filter(y=>y>=2026).map(y=>`<button class="btn ${y===year?'btn-primary':'btn-secondary'}" onclick="setStatsYear(${y})">${y}</button>`).join(' ')
+  const years = []
+  for (let y = 2026; y <= currentYear; y++) years.push(y)
+  let yearTabs = years.map(y=>`<button class="btn ${y===year?'btn-primary':'btn-secondary'}" onclick="setStatsYear(${y})">${y}</button>`).join(' ')
   let html = `<div class="btn-row">${yearTabs}</div><div class="stats-box"><strong>Rok ${year}</strong><p class="stats-line">Treningi: ${all.length} | <span class="color-ind">Ind: ${indTotal}</span> | <span class="color-grupa">Grupa: ${grpTotal}</span> | <span class="color-fh">FH: ${fhTotal}</span> | <span class="color-tre">TRE: ${treTotal}</span></p><p class="stats-line">Zarobek: ${totalMoney.toFixed(0)} zł | Netto: ${(totalMoney - clubFee).toFixed(0)} zł</p></div>`
   const months = ['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień']
   window.monthViews = window.monthViews || {}
